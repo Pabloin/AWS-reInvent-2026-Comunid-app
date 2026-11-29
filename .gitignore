@@ -10,6 +10,9 @@ dist/
 backend/dist/
 front_home/dist/
 front_mobile/dist/
+front_mobile/dist-android/
+# Local Capacitor output; this directory has generated assets, not a complete Android project.
+front_mobile/android/
 front_admin/dist/
 *.tsbuildinfo
 .vite/
