@@ -50,7 +50,7 @@ def review(plan):
             env_before, env_after = before.get('environment'), after.get('environment')
             if isinstance(env_before, list) and isinstance(env_after, list) and len(env_before) == len(env_after) == 1:
                 old_vars, new_vars = env_before[0].get('variables', {}), env_after[0].get('variables', {})
-                sender = 'noreply@tenants.comunid.app'
+                sender = 'noreply@comunid.app'
                 allowed_vars = (new_vars == {**old_vars, 'PASSPORT_EMAIL_SENDER': sender} and old_vars.get('PASSPORT_EMAIL_SENDER') != sender)
                 allowed_vars |= (old_vars == {**new_vars, 'PASSPORT_EMAIL_SENDER': sender} and 'PASSPORT_EMAIL_SENDER' not in new_vars)
                 changed = {key for key in set(before) | set(after) if before.get(key) != after.get(key)}
@@ -62,7 +62,7 @@ def review(plan):
             changed = {key for key in set(before) | set(after) if before.get(key) != after.get(key)}
             try:
                 old_policy, new_policy = json.loads(before.get('policy', '')), json.loads(after.get('policy', ''))
-                ses = {'Effect': 'Allow', 'Action': ['ses:SendEmail'], 'Resource': 'arn:aws:ses:us-east-2:442809140287:identity/tenants.comunid.app', 'Condition': {'StringEquals': {'ses:FromAddress': 'noreply@tenants.comunid.app'}}}
+                ses = {'Effect': 'Allow', 'Action': ['ses:SendEmail'], 'Resource': 'arn:aws:ses:us-east-2:442809140287:identity/comunid.app', 'Condition': {'StringEquals': {'ses:FromAddress': 'noreply@comunid.app'}}}
                 adds = new_policy == {**old_policy, 'Statement': old_policy['Statement'] + [ses]} and ses not in old_policy['Statement']
                 removes = old_policy == {**new_policy, 'Statement': new_policy['Statement'] + [ses]} and ses not in new_policy['Statement']
                 email_update = (changed == {'policy'} and (adds or removes) and before.get('role') == after.get('role') == 'comunid-tenants-production-api-role' and not contains_unknown(change.get('after_unknown', {})))
@@ -79,10 +79,11 @@ def review(plan):
             name = after.get('name', '').rstrip('.')
             pending_portal_validation = (not name and address.endswith('cloudflare_dns_record.validation["tenants.comunid.app"]') and change.get('after_unknown', {}).get('name') is True)
             pending_dkim = (not name and re.fullmatch(r'module\.comunid\.module\.passport_email\.cloudflare_dns_record\.dkim\[[012]\]', address) and change.get('after_unknown', {}).get('name') is True and after.get('type') == 'CNAME')
-            if not pending_portal_validation and not pending_dkim and name not in ['tenants.comunid.app', '*.comunid.app'] and not name.endswith('._domainkey.tenants.comunid.app') and not (name.startswith('_') and name.endswith('.tenants.comunid.app')):
+            passport_dns = (address.startswith('module.comunid.module.passport_email.cloudflare_dns_record.') and ((name == '_amazonses.comunid.app' and after.get('type') == 'TXT') or (name.endswith('._domainkey.comunid.app') and after.get('type') == 'CNAME')))
+            if not pending_portal_validation and not pending_dkim and not passport_dns and name not in ['tenants.comunid.app', '*.comunid.app'] and not name.endswith('._domainkey.tenants.comunid.app') and not (name.startswith('_') and name.endswith('.tenants.comunid.app')):
                 raise ValueError(f'Refusing a DNS record outside the new tenant domains: {name}')
-        if kind in ['aws_ses_domain_identity', 'aws_ses_domain_dkim'] and after.get('domain') != 'tenants.comunid.app':
-            raise ValueError('Passport email identity must use tenants.comunid.app')
+        if kind in ['aws_ses_domain_identity', 'aws_ses_domain_dkim'] and after.get('domain') != 'comunid.app':
+            raise ValueError('Passport email identity must use comunid.app')
         field = {'aws_s3_bucket': 'bucket', 'aws_lambda_function': 'function_name', 'aws_dynamodb_table': 'name', 'aws_iam_role': 'name', 'aws_secretsmanager_secret': 'name', 'aws_cognito_user_pool': 'name', 'aws_cognito_user_pool_client': 'name', 'aws_rekognition_collection': 'collection_id', 'aws_apigatewayv2_api': 'name', 'aws_cloudfront_function': 'name'}.get(kind)
         if field and not str(after.get(field, '')).startswith('comunid-tenants-'):
             raise ValueError(f'Refusing a resource without the tenants prefix: {address}')

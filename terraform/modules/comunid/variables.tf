@@ -46,3 +46,7 @@ variable "activate_email_passports" {
   type    = bool
   default = false
 }
+variable "passport_email_domain" {
+  type    = string
+  default = ""
+}

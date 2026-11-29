@@ -66,7 +66,7 @@ module "api" {
 module "passport_email" {
   source  = "../passport-email"
   enabled = var.enable_email_passports
-  domain  = var.domain_name
+  domain  = var.passport_email_domain != "" ? var.passport_email_domain : var.domain_name
   zone_id = var.cloudflare_zone_id
 }
 

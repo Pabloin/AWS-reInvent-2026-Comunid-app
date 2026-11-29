@@ -8,6 +8,7 @@ module "comunid" {
   enable_cicd              = false
   enable_email_passports   = var.enable_email_passports
   activate_email_passports = var.activate_email_passports
+  passport_email_domain    = "comunid.app"
   project_name             = "comunid-tenants"
   environment              = "production"
   domain_name              = "tenants.comunid.app"

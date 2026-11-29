@@ -15,7 +15,7 @@ class PlanReviewTests(unittest.TestCase):
         r = p['resource_changes'][0]
         r['address'] = 'module.comunid.module.api.aws_lambda_function.api'
         before = {'id': 'comunid-tenants-production-api', 'function_name': 'comunid-tenants-production-api', 'role': 'unchanged', 'environment': [{'variables': {'TABLE_NAME': 'same-table'}}]}
-        after = {**before, 'environment': [{'variables': {'TABLE_NAME': 'same-table', 'PASSPORT_EMAIL_SENDER': 'noreply@tenants.comunid.app'}}]}
+        after = {**before, 'environment': [{'variables': {'TABLE_NAME': 'same-table', 'PASSPORT_EMAIL_SENDER': 'noreply@comunid.app'}}]}
         r['change'] = {'actions': ['update'], 'before': before, 'after': after}
         module.review(p)
         for name, value in [('TABLE_NAME', 'other-table'), ('PASSPORT_EMAIL_SENDER', 'other@example.com')]:
@@ -28,7 +28,7 @@ class PlanReviewTests(unittest.TestCase):
         r = p['resource_changes'][0]
         r['address'] = 'module.comunid.module.api.aws_iam_role_policy.lambda'
         existing = {'Version': '2012-10-17', 'Statement': [{'Effect': 'Allow', 'Action': ['logs:PutLogEvents'], 'Resource': 'same'}]}
-        ses = {'Effect': 'Allow', 'Action': ['ses:SendEmail'], 'Resource': 'arn:aws:ses:us-east-2:442809140287:identity/tenants.comunid.app', 'Condition': {'StringEquals': {'ses:FromAddress': 'noreply@tenants.comunid.app'}}}
+        ses = {'Effect': 'Allow', 'Action': ['ses:SendEmail'], 'Resource': 'arn:aws:ses:us-east-2:442809140287:identity/comunid.app', 'Condition': {'StringEquals': {'ses:FromAddress': 'noreply@comunid.app'}}}
         before = {'id': 'unchanged', 'role': 'comunid-tenants-production-api-role', 'policy': json.dumps(existing)}
         after = {**before, 'policy': json.dumps({**existing, 'Statement': existing['Statement'] + [ses]})}
         r['change'] = {'actions': ['update'], 'before': before, 'after': after}
