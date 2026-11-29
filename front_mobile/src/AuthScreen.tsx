@@ -1,3 +1,4 @@
+import { t, useLanguage } from "./translations";
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -32,6 +33,7 @@ export function AuthScreen({
   onAuthenticated,
   onBack,
 }: Props) {
+  useLanguage();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -64,7 +66,7 @@ export function AuthScreen({
           onAuthenticated();
         } else {
           changeMode("confirm");
-          setNotice("Te enviamos un código para confirmar tu correo.");
+          setNotice(t("Te enviamos un código para confirmar tu correo."));
         }
       } else if (mode === "confirm") {
         await confirmRegistration(email, code);
@@ -73,17 +75,17 @@ export function AuthScreen({
           onAuthenticated();
         } else {
           changeMode("login");
-          setNotice("Correo confirmado. Iniciá sesión.");
+          setNotice(t("Correo confirmado. Iniciá sesión."));
         }
       } else if (mode === "forgot") {
         await requestPasswordReset(email);
         changeMode("reset");
-        setNotice("Te enviamos un código para restablecer la contraseña.");
+        setNotice(t("Te enviamos un código para restablecer la contraseña."));
       } else {
         await completePasswordReset(email, code, password);
         changeMode("login");
         setPassword("");
-        setNotice("Contraseña actualizada. Iniciá sesión.");
+        setNotice(t("Contraseña actualizada. Iniciá sesión."));
       }
     } catch (reason) {
       if (
@@ -99,53 +101,45 @@ export function AuthScreen({
 
   const heading =
     mode === "signup" ? (
-      <>
-        Empezá tu
-        <br />
-        <em>aventura</em>
+      <>{t("Empezá tu")}<br />
+        <em>{t("aventura")}</em>
       </>
     ) : mode === "confirm" ? (
-      <>
-        Confirmá tu
-        <br />
-        <em>correo</em>
+      <>{t("Confirmá tu")}<br />
+        <em>{t("correo")}</em>
       </>
     ) : mode === "forgot" || mode === "reset" ? (
-      <>
-        Recuperá tu
-        <br />
-        <em>cuenta</em>
+      <>{t("Recuperá tu")}<br />
+        <em>{t("cuenta")}</em>
       </>
     ) : (
-      <>
-        Volvé a tu
-        <br />
-        <em>comunidad</em>
+      <>{t("Volvé a tu")}<br />
+        <em>{t("comunidad")}</em>
       </>
     );
   const subtitle =
     mode === "signup"
-      ? "Creá tu cuenta y empezá tu pasaporte."
+      ? t("Creá tu cuenta y empezá tu pasaporte.")
       : mode === "confirm"
-        ? `Ingresá el código que enviamos a ${email}.`
+        ? t("Ingresá el código que enviamos a {email}.", { email })
         : mode === "forgot"
-          ? "Te enviaremos un código a tu correo."
+          ? t("Te enviaremos un código a tu correo.")
           : mode === "reset"
-            ? "Elegí una contraseña nueva."
-            : "Ingresá para continuar tu pasaporte.";
+            ? t("Elegí una contraseña nueva.")
+            : t("Ingresá para continuar tu pasaporte.");
   const needsPassword =
     mode === "login" || mode === "signup" || mode === "reset";
   const needsCode = mode === "confirm" || mode === "reset";
   const submitText =
     mode === "signup"
-      ? "Crear cuenta"
+      ? t("Crear cuenta")
       : mode === "confirm"
-        ? "Confirmar correo"
+        ? t("Confirmar correo")
         : mode === "forgot"
-          ? "Enviar código"
+          ? t("Enviar código")
           : mode === "reset"
-            ? "Guardar contraseña"
-            : "Iniciar sesión";
+            ? t("Guardar contraseña")
+            : t("Iniciar sesión");
 
   return (
     <main className="login-screen auth-screen">
@@ -153,7 +147,7 @@ export function AuthScreen({
         className="icon-button login-back"
         type="button"
         onClick={onBack}
-        aria-label="Volver"
+        aria-label={t("Volver")}
       >
         <ArrowLeft size={22} />
       </button>
@@ -169,14 +163,14 @@ export function AuthScreen({
       <form onSubmit={submit}>
         {mode === "signup" && (
           <>
-            <label htmlFor="auth-name">Nombre y apellido</label>
+            <label htmlFor="auth-name">{t("Nombre y apellido")}</label>
             <div className="input-wrap">
               <input
                 id="auth-name"
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Tu nombre"
+                placeholder={t("Tu nombre")}
                 required
                 autoComplete="name"
                 maxLength={100}
@@ -185,7 +179,7 @@ export function AuthScreen({
             </div>
           </>
         )}
-        <label htmlFor="auth-email">Correo electrónico</label>
+        <label htmlFor="auth-email">{t("Correo electrónico")}</label>
         <div className="input-wrap">
           <Mail size={20} />
           <input
@@ -193,7 +187,7 @@ export function AuthScreen({
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="tu@email.com"
+            placeholder={t("tu@email.com")}
             required
             autoComplete="email"
             disabled={busy || mode === "confirm"}
@@ -201,13 +195,13 @@ export function AuthScreen({
         </div>
         {needsCode && (
           <>
-            <label htmlFor="auth-code">Código de verificación</label>
+            <label htmlFor="auth-code">{t("Código de verificación")}</label>
             <div className="input-wrap">
               <input
                 id="auth-code"
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
-                placeholder="Código de 6 dígitos"
+                placeholder={t("Código de 6 dígitos")}
                 required
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -219,7 +213,7 @@ export function AuthScreen({
         {needsPassword && (
           <>
             <label htmlFor="auth-password">
-              {mode === "reset" ? "Nueva contraseña" : "Contraseña"}
+              {mode === "reset" ? t("Nueva contraseña") : t("Contraseña")}
             </label>
             <div className="input-wrap">
               <LockKeyhole size={20} />
@@ -228,7 +222,7 @@ export function AuthScreen({
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="Tu contraseña"
+                placeholder={t("Tu contraseña")}
                 required
                 minLength={
                   mode === "signup" || mode === "reset" ? 12 : undefined
@@ -243,7 +237,7 @@ export function AuthScreen({
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 aria-label={
-                  showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                  showPassword ? t("Ocultar contraseña") : t("Mostrar contraseña")
                 }
               >
                 {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -252,9 +246,7 @@ export function AuthScreen({
           </>
         )}
         {(mode === "signup" || mode === "reset") && (
-          <p className="password-help">
-            Mínimo 12 caracteres, con mayúscula, minúscula, número y símbolo.
-          </p>
+          <p className="password-help">{t("Mínimo 12 caracteres, con mayúscula, minúscula, número y símbolo.")}</p>
         )}
         {mode === "login" && (
           <button
@@ -264,22 +256,20 @@ export function AuthScreen({
               setPassword("");
               changeMode("forgot");
             }}
-          >
-            Olvidé mi contraseña
-          </button>
+          >{t("Olvidé mi contraseña")}</button>
         )}
         {notice && (
           <p className="auth-notice" role="status">
-            {notice}
+            {t(notice)}
           </p>
         )}
         {error && (
           <p className="auth-error" role="alert">
-            {error}
+            {t(error)}
           </p>
         )}
         <button className="primary-button" type="submit" disabled={busy}>
-          {busy ? "Un momento…" : submitText}
+          {busy ? t("Un momento…") : submitText}
           <ChevronRight size={20} />
         </button>
       </form>
@@ -291,29 +281,21 @@ export function AuthScreen({
           onClick={async () => {
             try {
               await resendRegistrationCode(email);
-              setNotice("Te enviamos otro código.");
+              setNotice(t("Te enviamos otro código."));
               setError("");
             } catch (reason) {
               setError(authErrorMessage(reason));
             }
           }}
-        >
-          Reenviar código
-        </button>
+        >{t("Reenviar código")}</button>
       )}
       {mode === "login" ? (
-        <p className="auth-switch">
-          ¿Primera vez?{" "}
-          <button type="button" onClick={() => changeMode("signup")}>
-            Crear cuenta
-          </button>
+        <p className="auth-switch">{t("¿Primera vez?")}{" "}
+          <button type="button" onClick={() => changeMode("signup")}>{t("Crear cuenta")}</button>
         </p>
       ) : mode === "signup" || mode === "forgot" || mode === "reset" ? (
-        <p className="auth-switch">
-          ¿Ya tenés cuenta?{" "}
-          <button type="button" onClick={() => changeMode("login")}>
-            Iniciar sesión
-          </button>
+        <p className="auth-switch">{t("¿Ya tenés cuenta?")}{" "}
+          <button type="button" onClick={() => changeMode("login")}>{t("Iniciar sesión")}</button>
         </p>
       ) : null}
     </main>

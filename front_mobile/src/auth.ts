@@ -1,3 +1,4 @@
+import { t } from "./translations";
 import { Amplify } from "aws-amplify";
 import {
   confirmResetPassword,
@@ -56,7 +57,7 @@ export async function currentSession(): Promise<AttendeeSession | null> {
 export async function accessToken(): Promise<string> {
   const session = await fetchAuthSession();
   const token = session.tokens?.accessToken?.toString();
-  if (!token) throw new Error("Tu sesión venció. Iniciá sesión de nuevo.");
+  if (!token) throw new Error(t("Tu sesión venció. Iniciá sesión de nuevo."));
   return token;
 }
 
@@ -64,7 +65,7 @@ export async function login(email: string, password: string): Promise<void> {
   const result = await signIn({ username: email.trim(), password });
   if (!result.isSignedIn)
     throw new Error(
-      "Necesitamos completar una verificación adicional para iniciar sesión.",
+      t("Necesitamos completar una verificación adicional para iniciar sesión."),
     );
 }
 
@@ -90,7 +91,7 @@ export async function confirmRegistration(
     confirmationCode: code.trim(),
   });
   if (!result.isSignUpComplete)
-    throw new Error("Todavía falta confirmar el correo.");
+    throw new Error(t("Todavía falta confirmar el correo."));
 }
 
 export async function resendRegistrationCode(email: string): Promise<void> {
@@ -124,23 +125,23 @@ export async function updateAttendeeProfile(name: string, email: string): Promis
 export function authErrorMessage(error: unknown): string {
   const name = error instanceof Error ? error.name : "";
   const messages: Record<string, string> = {
-    UsernameExistsException: "Ese correo ya tiene una cuenta. Iniciá sesión.",
-    UserNotConfirmedException: "Confirmá tu correo para continuar.",
+    UsernameExistsException: t("Ese correo ya tiene una cuenta. Iniciá sesión."),
+    UserNotConfirmedException: t("Confirmá tu correo para continuar."),
     CodeMismatchException:
-      "El código no coincide. Revisalo e intentá de nuevo.",
-    ExpiredCodeException: "El código venció. Pedí uno nuevo.",
-    NotAuthorizedException: "Correo o contraseña incorrectos.",
-    UserNotFoundException: "Correo o contraseña incorrectos.",
+      t("El código no coincide. Revisalo e intentá de nuevo."),
+    ExpiredCodeException: t("El código venció. Pedí uno nuevo."),
+    NotAuthorizedException: t("Correo o contraseña incorrectos."),
+    UserNotFoundException: t("Correo o contraseña incorrectos."),
     InvalidPasswordException:
-      "La contraseña no cumple los requisitos indicados.",
+      t("La contraseña no cumple los requisitos indicados."),
     LimitExceededException:
-      "Se alcanzó el límite de intentos. Probá más tarde.",
-    TooManyRequestsException: "Demasiados intentos. Probá más tarde.",
+      t("Se alcanzó el límite de intentos. Probá más tarde."),
+    TooManyRequestsException: t("Demasiados intentos. Probá más tarde."),
   };
   return (
     messages[name] ||
     (error instanceof Error
       ? error.message
-      : "No pudimos completar la operación. Intentá de nuevo.")
+      : t("No pudimos completar la operación. Intentá de nuevo."))
   );
 }

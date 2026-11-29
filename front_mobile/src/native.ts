@@ -1,3 +1,4 @@
+import { t } from "./translations";
 import { Capacitor } from "@capacitor/core";
 
 export const nativeAndroid = Capacitor.getPlatform() === "android";
@@ -7,9 +8,9 @@ export async function scanNativeBadge(): Promise<string> {
   const { CapacitorBarcodeScanner, CapacitorBarcodeScannerTypeHint, CapacitorBarcodeScannerAndroidScanningLibrary } = await import("@capacitor/barcode-scanner");
   const result = await CapacitorBarcodeScanner.scanBarcode({
     hint: CapacitorBarcodeScannerTypeHint.QR_CODE,
-    scanInstructions: "Escaneá el QR de otra persona en re:Invent",
-    scanText: "Escanear badge",
-    cancelButtonAccessibilityLabel: "Cancelar escaneo",
+    scanInstructions: t("Escaneá el QR de otra persona en re:Invent"),
+    scanText: t("Escanear badge"),
+    cancelButtonAccessibilityLabel: t("Cancelar escaneo"),
     android: { scanningLibrary: CapacitorBarcodeScannerAndroidScanningLibrary.ZXING },
   });
   return result.ScanResult;
@@ -18,7 +19,7 @@ export async function scanNativeBadge(): Promise<string> {
 export async function takeNativeSelfie(): Promise<string> {
   const { Camera } = await import("@capacitor/camera");
   const photo = await Camera.takePhoto({ quality: 82, targetWidth: 1600, targetHeight: 1600, saveToGallery: false, includeMetadata: false });
-  if (!photo.webPath) throw new Error("La cámara no devolvió una foto. Volvé a intentarlo.");
+  if (!photo.webPath) throw new Error(t("La cámara no devolvió una foto. Volvé a intentarlo."));
   return photo.webPath;
 }
 

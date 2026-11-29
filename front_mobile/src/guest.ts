@@ -1,3 +1,4 @@
+import { t } from "./translations";
 import { tenantStorageKey } from "../../shared/tenant";
 export type GuestProfile = {
   id: string;
@@ -46,8 +47,8 @@ async function guestRequest<T>(
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    const message = ({ participant_country_required: "Esta persona todavía no indicó su país. Pedile que complete su perfil.", self_encounter_not_allowed: "No podés registrar un encuentro con tu propio QR.", invalid_country: "Elegí un país válido.", country_required: "Completá tu país para publicar tu perfil.", public_profile_consent_required: "Confirmá que aceptás publicar tu nombre y país." } as Record<string,string>)[data.error];
-    const error = new Error(message || `guest_api_${response.status}`);
+    const message = ({ participant_country_required: t("Esta persona todavía no indicó su país. Pedile que complete su perfil."), self_encounter_not_allowed: t("No podés registrar un encuentro con tu propio QR."), invalid_country: t("Elegí un país válido."), country_required: t("Completá tu país para publicar tu perfil."), public_profile_consent_required: t("Confirmá que aceptás publicar tu nombre y país.") } as Record<string,string>)[data.error];
+    const error = new Error(message || t("No pudimos completar la solicitud. Intentá de nuevo."));
     throw error;
   }
   return response.json() as Promise<T>;
@@ -56,7 +57,7 @@ async function guestRequest<T>(
 export async function createGuest(name: string, email: string, apiBaseUrl: string, details: { countryCode?: string; profileConsent?: boolean } = {}): Promise<GuestSession> {
   const normalized = name.trim().replace(/\s+/g, " ");
   if (normalized.length < 2 || normalized.length > 60) {
-    throw new Error("Ingresá un nombre de 2 a 60 caracteres.");
+    throw new Error(t("Ingresá un nombre de 2 a 60 caracteres."));
   }
   if (!apiBaseUrl) {
     return {
@@ -78,7 +79,7 @@ export async function createGuest(name: string, email: string, apiBaseUrl: strin
 
 export async function updateGuestProfile(session: GuestSession, apiBaseUrl: string, name: string, email: string, details: { countryCode?: string; profileConsent?: boolean } = {}): Promise<GuestSession> {
   const normalized = name.trim().replace(/\s+/g, " ");
-  if (normalized.length < 2 || normalized.length > 60) throw new Error("Ingresá un nombre de 2 a 60 caracteres.");
+  if (normalized.length < 2 || normalized.length > 60) throw new Error(t("Ingresá un nombre de 2 a 60 caracteres."));
   if (!apiBaseUrl) return { ...session, guest: { ...session.guest, name: normalized, email: email.trim() || null } };
   const result = await guestRequest<{ guest: GuestProfile }>(apiBaseUrl, "/guests/me/profile", {
     method: "PUT", body: JSON.stringify({ name: normalized, email: email.trim() || null, ...details }),

@@ -26,9 +26,7 @@ if __name__ == '__main__':
         'Statement': [{'Effect': 'Allow', 'Principal': {'Federated': f'arn:aws:iam::{ACCOUNT}:oidc-provider/token.actions.githubusercontent.com'}, 'Action': 'sts:AssumeRoleWithWebIdentity', 'Condition': {'StringEquals': {
             'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
             'token.actions.githubusercontent.com:sub': [
-                'repo:Pabloin@21208987/AWS-Nerdearla-2026-Communid-app@1382715278:environment:tenants',
-                'repo:Pabloin@21208987/xAWS-Nerdearla-2026@1382715278:environment:tenants',
-                'repo:Pabloin/AWS-Nerdearla-2026-Communid-app:environment:tenants'
+                'repo:Pabloin@21208987/AWS-reInvent-2026-Comunid-app@1382715278:environment:tenants'
             ]}}}]
     }
     policy = {'Version': '2012-10-17', 'Statement': [

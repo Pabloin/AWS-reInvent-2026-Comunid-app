@@ -1,3 +1,5 @@
+import { LanguageSelector } from "./LanguageSelector";
+import { t, useLanguage } from "./translations";
 import { tenantId, tenantStorageKey, tenantApiBase, tenantProfileUrl } from "../../shared/tenant";
 import React, { useEffect, useMemo, useRef, useState, lazy, Suspense, type FormEvent } from "react";
 import ReactDOM from "react-dom/client";
@@ -24,7 +26,7 @@ import {
 } from "lucide-react";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
-import { demoProfiles, demoQuests } from "./demo-data";
+import { demoProfiles } from "./demo-data";
 import { heroPhotoUrl } from "./heroPhotos";
 import { AuthScreen } from "./AuthScreen";
 import {
@@ -140,6 +142,7 @@ function Brand() {
 }
 
 function App() {
+  const { language, copy } = useLanguage();
   const [eventName, setEventName] = useState(import.meta.env.VITE_EVENT_NAME || tenantId || "Nerdearla 2026");
   useEffect(() => {
     if (!tenantId || !apiBaseUrl) return;
@@ -207,7 +210,7 @@ function App() {
   const collectedProfiles = profiles.filter((profile) =>
     collectedIds.has(profile.id),
   );
-  const passportCountries = useMemo(() => collectedCountries(encounters), [encounters]);
+  const passportCountries = useMemo(() => collectedCountries(encounters), [encounters, language]);
   const heroEncounters = collectedProfiles.filter((profile) => profile.role === "hero").length;
   const builderEncounters = collectedProfiles.filter((profile) => profile.role === "builder").length;
   const studentEncounters = collectedProfiles.filter((profile) => profile.role === "student").length;
@@ -252,7 +255,7 @@ function App() {
               if (!active) return;
               setGuest(null);
               saveGuestSession(null);
-              setAuthMessage("Tu acceso de invitado venció. Creá uno nuevo para continuar.");
+              setAuthMessage(t("Tu acceso de invitado venció. Creá uno nuevo para continuar."));
               setView("welcome");
             }
           } else {
@@ -263,7 +266,7 @@ function App() {
       })
       .catch(() => {
         if (active) {
-          setAuthMessage("No pudimos verificar tu sesión.");
+          setAuthMessage(t("No pudimos verificar tu sesión."));
           setAuthReady(true);
         }
       });
@@ -281,7 +284,7 @@ function App() {
           }).then((response) =>
             response.ok
               ? response.json()
-              : Promise.reject(new Error("No pudimos cargar tu pasaporte.")),
+              : Promise.reject(new Error(t("No pudimos cargar tu pasaporte."))),
           ),
         )
       : listGuestEncounters(guest!, apiBaseUrl);
@@ -311,7 +314,7 @@ function App() {
       .catch(() => {
         if (active)
           setAuthMessage(
-            "No pudimos cargar tu pasaporte. Recargá la página para volver a intentar.",
+            t("No pudimos cargar tu pasaporte. Recargá la página para volver a intentar."),
           );
       });
     return () => { active = false; };
@@ -373,7 +376,7 @@ function App() {
       }));
       const launch = await NativeApp.getLaunchUrl();
       if (launch) receive(launch.url);
-    }).catch(() => { if (active) setMessage("No pudimos abrir el enlace. Podés escanear el QR desde la app."); });
+    }).catch(() => { if (active) setMessage(t("No pudimos abrir el enlace. Podés escanear el QR desde la app.")); });
     return () => { active = false; listeners.forEach((handle) => { void handle.remove(); }); };
   }, []);
   useEffect(() => {
@@ -425,7 +428,7 @@ function App() {
     setGuestBusy(true);
     setGuestError("");
     try {
-      if (authEnabled && !apiBaseUrl) throw new Error("La API no está configurada.");
+      if (authEnabled && !apiBaseUrl) throw new Error(t("La API no está configurada."));
       const created = await createGuest(guestName, guestEmail, apiBaseUrl, countriesMode ? { countryCode: guestCountry, profileConsent: guestProfileConsent } : {});
       saveGuestSession(created);
       setGuest(created);
@@ -439,7 +442,7 @@ function App() {
       setGuestError(
         error instanceof Error && !error.message.startsWith("guest_api_")
           ? error.message
-          : "No pudimos crear tu pasaporte. Intentá de nuevo.",
+          : t("No pudimos crear tu pasaporte. Intentá de nuevo."),
       );
     } finally {
       setGuestBusy(false);
@@ -457,21 +460,21 @@ function App() {
         setGuest(updated);
         setProfileName(updated.guest.name);
         setProfileEmail(updated.guest.email || "");
-        setProfileMessage("Perfil actualizado.");
+        setProfileMessage(t("Perfil actualizado."));
       } else {
         await updateAttendeeProfile(profileName, profileEmail);
         const current = await currentSession();
         if (current) setSession(current);
-        setProfileMessage("Nombre actualizado. Si cambiaste el correo, Cognito puede pedirte que lo confirmes antes de usarlo para iniciar sesión.");
+        setProfileMessage(t("Nombre actualizado. Si cambiaste el correo, Cognito puede pedirte que lo confirmes antes de usarlo para iniciar sesión."));
       }
     } catch (error) {
-      setProfileMessage(error instanceof Error ? error.message : "No pudimos guardar los cambios.");
+      setProfileMessage(error instanceof Error ? error.message : t("No pudimos guardar los cambios."));
     } finally { setProfileBusy(false); }
   }
   async function authenticated() {
     const current = await currentSession();
     if (!current) {
-      setAuthMessage("No pudimos iniciar tu sesión.");
+      setAuthMessage(t("No pudimos iniciar tu sesión."));
       return;
     }
     setAuthMessage("");
@@ -491,7 +494,7 @@ function App() {
       setEncounters([]);
       setView("welcome");
     } catch {
-      setAuthMessage("No pudimos cerrar la sesión. Intentá de nuevo.");
+      setAuthMessage(t("No pudimos cerrar la sesión. Intentá de nuevo."));
     }
   }
   async function submitContact(event: FormEvent<HTMLFormElement>) {
@@ -503,9 +506,9 @@ function App() {
       const updated = await setGuestContact(guest, apiBaseUrl, contactEmail);
       saveGuestSession(updated);
       setGuest(updated);
-      setContactMessage("Listo. Guardamos tu correo para novedades de la comunidad.");
+      setContactMessage(t("Listo. Guardamos tu correo para novedades de la comunidad."));
     } catch {
-      setContactMessage("No pudimos guardar tu correo. Intentá de nuevo.");
+      setContactMessage(t("No pudimos guardar tu correo. Intentá de nuevo."));
     } finally {
       setContactBusy(false);
     }
@@ -519,9 +522,9 @@ function App() {
       saveGuestSession(updated);
       setGuest(updated);
       setContactConsent(false);
-      setContactMessage("Quitamos tu correo. Tu pasaporte sigue disponible.");
+      setContactMessage(t("Quitamos tu correo. Tu pasaporte sigue disponible."));
     } catch {
-      setContactMessage("No pudimos quitar tu correo. Intentá de nuevo.");
+      setContactMessage(t("No pudimos quitar tu correo. Intentá de nuevo."));
     } finally {
       setContactBusy(false);
     }
@@ -529,7 +532,7 @@ function App() {
   function badgeFound(payload: string) {
     const id = profileIdFromQr(nativeAndroid ? nativeBadgeUrl(payload) || "" : payload, tenantId);
     const profile = profiles.find((item) => item.id === id);
-    if (!profile) throw new Error("Este badge no pertenece al evento actual.");
+    if (!profile) throw new Error(t("Este badge no pertenece al evento actual."));
     stopCamera();
     setPending(profile);
     setSelfie(null);
@@ -558,7 +561,7 @@ function App() {
             return;
           } catch (error) {
             setMessage(
-              error instanceof Error ? error.message : "No pudimos leer el QR.",
+              error instanceof Error ? error.message : t("No pudimos leer el QR."),
             );
           }
         }
@@ -567,12 +570,12 @@ function App() {
     frameRef.current = requestAnimationFrame(readFrame);
   }
   async function openCamera(mode: "scan" | "selfie") {
-    setMessage("Abriendo cámara…");
+    setMessage(t("Abriendo cámara…"));
     try {
       if (nativeAndroid) {
         if (mode === "scan") {
           const badge = await scanNativeBadge();
-          if (badge) badgeFound(badge); else setMessage("Escaneo cancelado. Podés volver a intentarlo.");
+          if (badge) badgeFound(badge); else setMessage(t("Escaneo cancelado. Podés volver a intentarlo."));
         } else {
           if (pending) localStorage.setItem(tenantStorageKey("comunid:pending-camera-profile"), JSON.stringify({ profileId: pending.id, owner: guest?.guest.id || session?.userId }));
           setSelfie(await takeNativeSelfie());
@@ -594,15 +597,15 @@ function App() {
         await videoRef.current.play();
         setMessage(
           mode === "scan"
-            ? "Mantené el badge dentro del recuadro."
-            : "Ubíquense los dos dentro del marco.",
+            ? t("Mantené el badge dentro del recuadro.")
+            : t("Ubíquense los dos dentro del marco."),
         );
         if (mode === "scan")
           frameRef.current = requestAnimationFrame(readFrame);
       });
     } catch {
       setMessage(
-        "No se pudo completar la captura. Revisá el permiso de cámara o volvé a intentarlo.",
+        t("No se pudo completar la captura. Revisá el permiso de cámara o volvé a intentarlo."),
       );
     }
   }
@@ -623,7 +626,7 @@ function App() {
     try {
       let recorded: {collectedAt:string;countryCode?:string;profileName?:string} | undefined;
       if (session && authEnabled) {
-        if (!apiBaseUrl) throw new Error("La API no está configurada.");
+        if (!apiBaseUrl) throw new Error(t("La API no está configurada."));
         const token = await accessToken();
         const response = await fetch(`${apiBaseUrl}/encounters`, {
           method: "POST",
@@ -635,7 +638,7 @@ function App() {
         });
         if (!response.ok)
           throw new Error(
-            "Encontramos el badge, pero no pudimos guardar el encuentro. Probá de nuevo.",
+            t("Encontramos el badge, pero no pudimos guardar el encuentro. Probá de nuevo."),
           );
       } else if (guest && apiBaseUrl) {
         recorded = await recordGuestEncounter(guest, apiBaseUrl, pending.id);
@@ -648,19 +651,18 @@ function App() {
       setMessage(
         error instanceof Error
           ? error.message
-          : "No se pudo guardar el encuentro.",
+          : t("No se pudo guardar el encuentro."),
       );
     }
   }
   const inApp = !["welcome", "login", "guest-entry"].includes(view);
   if (!authReady)
     return (
-      <div className="app-shell auth-loading" role="status">
-        Cargando tu pasaporte…
-      </div>
+      <div className="app-shell auth-loading" role="status">{t("Cargando tu pasaporte…")}</div>
     );
   return (
     <div className="app-shell">
+      <LanguageSelector />
       {view === "welcome" && (
         <main className="intro-screen">
           <div className="intro-top">
@@ -678,34 +680,28 @@ function App() {
                   ●●●
                 </span>
                 <small>comunid.app</small>
-                <i>PASAPORTE DE ENCUENTROS</i>
+                <i>{t("PASAPORTE DE ENCUENTROS")}</i>
               </div>
               <div className="art-page art-stamps">
                 <span>
-                  ✦<br />
-                  HERO
-                </span>
+                  ✦<br />{t("HERO")}</span>
                 <span>
-                  ✧<br />
-                  BUILDER
-                </span>
+                  ✧<br />{t("BUILDER")}</span>
                 <span>
-                  ✦<br />
-                  COMMUNITY
-                </span>
+                  ✦<br />{t("COMMUNITY")}</span>
                 <span>＋</span>
               </div>
             </div>
           </div>
           <div className="intro-copy">
             <h1>
-              Tu comunidad,
+              {copy.community}
               <br />
-              <em>una aventura.</em>
+              <em>{copy.adventure}</em>
             </h1>
-            <p>Conocé personas, guardá encuentros y completá tu pasaporte.</p>
+            <p>{copy.intro}</p>
             <button className="primary-button" type="button" onClick={start}>
-              Empezar <ChevronRight size={20} />
+              {copy.start} <ChevronRight size={20} />
             </button>
             {authEnabled && (
               <button
@@ -715,8 +711,7 @@ function App() {
                   setAuthMode("login");
                   go("login");
                 }}
-              >
-                Ya tengo cuenta <ChevronRight size={17} />
+              >{t("Ya tengo cuenta")} <ChevronRight size={17} />
               </button>
             )}
           </div>
@@ -728,7 +723,7 @@ function App() {
             className="icon-button login-back"
             type="button"
             onClick={() => go("welcome")}
-            aria-label="Volver"
+            aria-label={t("Volver")}
           >
             <ArrowLeft size={22} />
           </button>
@@ -741,14 +736,13 @@ function App() {
             </span>
           </div>
           <div className="login-hero guest-entry-copy">
-            <span className="eyebrow">TU PASAPORTE EMPIEZA ACÁ</span>
-            <h1>
-              Entrá como <em>invitado</em>
+            <span className="eyebrow">{t("TU PASAPORTE EMPIEZA ACÁ")}</span>
+            <h1>{t("Entrá como")} <em>{t("invitado")}</em>
             </h1>
-            <p>{countriesMode ? "Elegí tu país, creá tu QR y conocé personas de todo el mundo. Sin contraseña." : "Decinos cómo te llamás y salí a conocer gente. Sin correo ni contraseña."}</p>
+            <p>{countriesMode ? t("Elegí tu país, creá tu QR y conocé personas de todo el mundo. Sin contraseña.") : t("Decinos cómo te llamás y salí a conocer gente. Sin correo ni contraseña.")}</p>
           </div>
           <form onSubmit={(event) => void beginAsGuest(event)}>
-            <label htmlFor="guest-name">Tu nombre</label>
+            <label htmlFor="guest-name">{t("Tu nombre")}</label>
             <div className="input-wrap">
               <Users size={20} />
               <input
@@ -756,7 +750,7 @@ function App() {
                 type="text"
                 value={guestName}
                 onChange={(event) => setGuestName(event.target.value)}
-                placeholder="¿Cómo te llamás?"
+                placeholder={t("¿Cómo te llamás?")}
                 autoComplete="given-name"
                 minLength={2}
                 maxLength={60}
@@ -764,18 +758,18 @@ function App() {
                 disabled={guestBusy}
               />
             </div>
-            {countriesMode && <><label htmlFor="guest-country">Tu país o territorio</label><select id="guest-country" className="country-select" value={guestCountry} onChange={event=>setGuestCountry(event.target.value)} required disabled={guestBusy}><CountryOptions /></select><label className="country-consent"><input type="checkbox" checked={guestProfileConsent} onChange={event=>setGuestProfileConsent(event.target.checked)} required disabled={guestBusy} />Acepto que mi nombre y país aparezcan en la comunidad y en mi QR. Mi correo permanece privado.</label></>}
-            <label htmlFor="guest-email">Tu correo electrónico{countriesMode ? " (opcional)" : ""}</label>
+            {countriesMode && <><label htmlFor="guest-country">{t("Tu país o territorio")}</label><select id="guest-country" className="country-select" value={guestCountry} onChange={event=>setGuestCountry(event.target.value)} required disabled={guestBusy}><CountryOptions /></select><label className="country-consent"><input type="checkbox" checked={guestProfileConsent} onChange={event=>setGuestProfileConsent(event.target.checked)} required disabled={guestBusy} />{t("Acepto que mi nombre y país aparezcan en la comunidad y en mi QR. Mi correo permanece privado.")}</label></>}
+            <label htmlFor="guest-email">{t("Tu correo electrónico")}{countriesMode ? t(" (opcional)") : ""}</label>
             <div className="input-wrap">
               <Mail size={20} />
-              <input id="guest-email" type="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} placeholder="tu@email.com" autoComplete="email" required={!countriesMode} disabled={guestBusy} />
+              <input id="guest-email" type="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} placeholder={t("tu@email.com")} autoComplete="email" required={!countriesMode} disabled={guestBusy} />
             </div>
             <p className="guest-entry-note">
-              {countriesMode ? "El país es declarado por vos; no usamos tu ubicación ni pedimos documentos." : "Revisá que el correo esté bien escrito: lo usaremos para compartirte el premio cuando completes el pasaporte. Podés editarlo después desde Mi perfil."}
+              {countriesMode ? t("El país es declarado por vos; no usamos tu ubicación ni pedimos documentos.") : t("Revisá que el correo esté bien escrito: lo usaremos para compartirte el premio cuando completes el pasaporte. Podés editarlo después desde Mi perfil.")}
             </p>
-            {guestError && <p className="auth-error" role="alert">{guestError}</p>}
+            {guestError && <p className="auth-error" role="alert">{t(guestError)}</p>}
             <button className="primary-button" type="submit" disabled={guestBusy}>
-              {guestBusy ? "Creando pasaporte…" : "Empezar a explorar"}
+              {guestBusy ? t("Creando pasaporte…") : t("Empezar a explorar")}
               <ChevronRight size={20} />
             </button>
           </form>
@@ -787,8 +781,7 @@ function App() {
                 setAuthMode("login");
                 go("login");
               }}
-            >
-              Ya tengo una cuenta <ChevronRight size={17} />
+            >{t("Ya tengo una cuenta")} <ChevronRight size={17} />
             </button>
           )}
         </main>
@@ -808,7 +801,7 @@ function App() {
               className="icon-button login-back"
               type="button"
               onClick={() => go("welcome")}
-              aria-label="Volver"
+              aria-label={t("Volver")}
             >
               <ArrowLeft size={22} />
             </button>
@@ -818,12 +811,10 @@ function App() {
                 ✦<br />
                 ●●●
               </span>
-              <h1>
-                Volvé a tu
-                <br />
-                <em>comunidad</em>
+              <h1>{t("Volvé a tu")}<br />
+                <em>{t("comunidad")}</em>
               </h1>
-              <p>Ingresá para continuar tu pasaporte.</p>
+              <p>{t("Ingresá para continuar tu pasaporte.")}</p>
             </div>
             <form
               onSubmit={(event) => {
@@ -831,7 +822,7 @@ function App() {
                 if (email.trim()) start();
               }}
             >
-              <label htmlFor="login-email">Correo electrónico</label>
+              <label htmlFor="login-email">{t("Correo electrónico")}</label>
               <div className="input-wrap">
                 <Mail size={20} />
                 <input
@@ -839,26 +830,22 @@ function App() {
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="tu@email.com"
+                  placeholder={t("tu@email.com")}
                   required
                   autoComplete="email"
                 />
               </div>
-              <p className="demo-note">
-                Vista de demo: tu progreso se guarda en este dispositivo.
-              </p>
-              <button className="primary-button" type="submit">
-                Continuar en demo <ChevronRight size={20} />
+              <p className="demo-note">{t("Vista de demo: tu progreso se guarda en este dispositivo.")}</p>
+              <button className="primary-button" type="submit">{t("Continuar en demo")} <ChevronRight size={20} />
               </button>
             </form>
-            <button className="text-button" type="button" onClick={start}>
-              Explorar sin correo <ChevronRight size={17} />
+            <button className="text-button" type="button" onClick={start}>{t("Explorar sin correo")} <ChevronRight size={17} />
             </button>
           </main>
         ))}
       {authMessage && (
         <div className="global-message" role="alert">
-          {authMessage}
+          {t(authMessage)}
         </div>
       )}
       {inApp && (
@@ -870,7 +857,7 @@ function App() {
               className="icon-button"
               type="button"
               onClick={() => go(view === "selfie" ? "scan" : "discover")}
-              aria-label="Volver"
+              aria-label={t("Volver")}
             >
               <ArrowLeft size={20} />
             </button>
@@ -884,8 +871,8 @@ function App() {
           </button>
           {session || guest ? (
             <div className="topbar-actions">
-              {view !== "profile" && <button className="profile-shortcut" type="button" onClick={() => go("profile")} aria-label="Abrir mi perfil"><UserRound size={19} /><span>Mi perfil</span></button>}
-              <button className="topbar-disconnect" type="button" onClick={() => void endSession()} aria-label="Desconectar" title="Desconectar">
+              {view !== "profile" && <button className="profile-shortcut" type="button" onClick={() => go("profile")} aria-label={t("Abrir mi perfil")}><UserRound size={19} /><span>{t("Mi perfil")}</span></button>}
+              <button className="topbar-disconnect" type="button" onClick={() => void endSession()} aria-label={t("Desconectar")} title={t("Desconectar")}>
                 <LogOut size={18} />
               </button>
             </div>
@@ -902,16 +889,15 @@ function App() {
       )}
       {view === "discover" && (
         <main className="page discover-page">
-          <span className="eyebrow">{guest && !session ? `HOLA, ${guest.guest.name.toUpperCase()}` : eventName.toUpperCase()}</span>
-          <h1>
-            Explorá <em>el evento</em>
+          <span className="eyebrow">{guest && !session ? t("HOLA, {name}", { name: guest.guest.name.toUpperCase() }) : eventName.toUpperCase()}</span>
+          <h1>{t("Explorá")} <em>{t("el evento")}</em>
           </h1>
           <p className="page-subtitle">
-            {countriesMode ? "Conocé personas de todo el mundo. Cada encuentro suma un país a tu pasaporte." : "Conocé a los Heroes de la comunidad y mirá quiénes comparten su ubicación en vivo."}
+            {countriesMode ? t("Conocé personas de todo el mundo. Cada encuentro suma un país a tu pasaporte.") : t("Conocé a los Heroes de la comunidad y mirá quiénes comparten su ubicación en vivo.")}
           </p>
-          {countriesMode ? <section className="country-discover"><div className="country-discover-actions"><button className="primary-button" type="button" onClick={()=>go("scan")}><QrCode size={20} /> Escanear un encuentro</button><button className="text-button" type="button" onClick={()=>go("passport")}>Mi QR y pasaporte <ChevronRight size={18} /></button></div><h2>Personas de la comunidad</h2><p className="page-subtitle">El país que comparte cada persona puede convertirse en tu próximo sello.</p>{profiles.filter(profile=>profile.countryCode && profile.id!==guest?.guest.profileId).map(profile=><button className="country-person" key={profile.id} type="button" onClick={()=>setSelected(profile)}><Avatar profile={profile} /><span><strong>{profile.name}</strong><small>{countryName(profile.countryCode)}</small></span><ChevronRight size={18} /></button>)}{!profiles.some(profile=>profile.countryCode && profile.id!==guest?.guest.profileId)&&<p className="country-empty">Todavía no hay otras personas publicadas. Compartí el enlace de re:Invent para invitar a tu próximo encuentro.</p>}</section> : <><section className="featured-heroes" aria-label="Heroes destacados">
-            <h2>Conocé a los Heroes</h2>
-            <p>{tenantId && !profiles.some((profile) => profile.role === "hero") ? "Todavía no hay Heroes publicados en esta comunidad." : "Elegí a uno para ver su perfil."}</p>
+          {countriesMode ? <section className="country-discover"><div className="country-discover-actions"><button className="primary-button" type="button" onClick={()=>go("scan")}><QrCode size={20} /> {t("Escanear un encuentro")}</button><button className="text-button" type="button" onClick={()=>go("passport")}>{t("Mi QR y pasaporte")} <ChevronRight size={18} /></button></div><h2>{t("Personas de la comunidad")}</h2><p className="page-subtitle">{t("El país que comparte cada persona puede convertirse en tu próximo sello.")}</p>{profiles.filter(profile=>profile.countryCode && profile.id!==guest?.guest.profileId).map(profile=><button className="country-person" key={profile.id} type="button" onClick={()=>setSelected(profile)}><Avatar profile={profile} /><span><strong>{profile.name}</strong><small>{countryName(profile.countryCode)}</small></span><ChevronRight size={18} /></button>)}{!profiles.some(profile=>profile.countryCode && profile.id!==guest?.guest.profileId)&&<p className="country-empty">{t("Todavía no hay otras personas publicadas. Compartí el enlace de re:Invent para invitar a tu próximo encuentro.")}</p>}</section> : <><section className="featured-heroes" aria-label={t("Heroes destacados")}>
+            <h2>{t("Conocé a los Heroes")}</h2>
+            <p>{tenantId && !profiles.some((profile) => profile.role === "hero") ? t("Todavía no hay Heroes publicados en esta comunidad.") : t("Elegí a uno para ver su perfil.")}</p>
             <div className="featured-hero-list">
               {(tenantId ? profiles.filter((profile) => profile.role === "hero") : featuredHeroProfiles).map((featured) => {
                 const profile = profiles.find((item) => item.id === featured.id) || featured;
@@ -920,7 +906,7 @@ function App() {
                   <button key={profile.id} className="featured-hero-card" type="button" onClick={() => setSelected(profile)}>
                     {photo ? <img src={photo} alt="" loading="lazy" /> : <Avatar profile={profile} />}
                     <span><strong>{profile.name}</strong><small>{profile.community || profile.title}</small></span>
-                    <b>Ver perfil <ChevronRight size={16} /></b>
+                    <b>{t("Ver perfil")} <ChevronRight size={16} /></b>
                   </button>
                 );
               })}
@@ -931,72 +917,66 @@ function App() {
             if (next) setMapDismissed(false);
             return next;
           })} aria-expanded={communityOpen}>
-            <Users size={19} /> Comunidad en vivo <span>{liveHeroes.length}</span><ChevronRight size={18} />
+            <Users size={19} /> {t("Comunidad en vivo")} <span>{liveHeroes.length}</span><ChevronRight size={18} />
           </button>
-          {communityOpen && <section className="live-heroes" aria-label="Personas compartiendo ubicación">
-            <span className="eyebrow">COMPARTEN UBICACIÓN AHORA</span>
-            <h2>Comunidad en vivo</h2>
-            <p>Solo aparecen quienes activaron voluntariamente su ubicación. Puede variar dentro del edificio.</p>
-            {liveHeroes.length === 0 ? <p className="community-empty">Todavía no hay personas compartiendo su ubicación.</p> : liveHeroes.map((hero) => {
+          {communityOpen && <section className="live-heroes" aria-label={t("Personas compartiendo ubicación")}>
+            <span className="eyebrow">{t("COMPARTEN UBICACIÓN AHORA")}</span>
+            <h2>{t("Comunidad en vivo")}</h2>
+            <p>{t("Solo aparecen quienes activaron voluntariamente su ubicación. Puede variar dentro del edificio.")}</p>
+            {liveHeroes.length === 0 ? <p className="community-empty">{t("Todavía no hay personas compartiendo su ubicación.")}</p> : liveHeroes.map((hero) => {
               const profile = profiles.find((item) => item.id === hero.profileId);
               const photo = (!tenantId ? heroPhotoUrl(hero.profileId) : null) || (hero.profileId.startsWith("member-") ? apiBaseUrl + "/profiles/" + hero.profileId + "/photo" : null);
               return <button key={hero.profileId} className="live-hero" type="button" onClick={() => { setMapDismissed(false); setMapHeroId(hero.profileId); }} aria-expanded={mapHeroId === hero.profileId}>
                 {photo ? <img className="live-hero-photo" src={photo} alt="" loading="lazy" /> : <span className="live-hero-pulse" aria-hidden="true" />}
-                <span><strong>{hero.name}</strong><small>{profile?.community || profile?.title || "Hero"} · precisión ±{Math.round(hero.accuracy)} m · Ver mapa</small></span>
+                <span><strong>{hero.name}</strong><small>{profile?.community || profile?.title || "Hero"} {t("· precisión ±")}{Math.round(hero.accuracy)} {t("m · Ver mapa")}</small></span>
                 <span aria-hidden="true">⌖</span>
               </button>;
             })}
             {mapHero && <div className="live-hero-map">
-              <div className="live-hero-map-header"><strong>Ubicación de {mapHero.name}</strong><button type="button" onClick={() => { setMapHeroId(null); setMapDismissed(true); }} aria-label="Cerrar mapa"><X size={18} /></button></div>
-              <iframe title={`Mapa de ${mapHero.name}`} src={heroMapUrl(mapHero)} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
-              <small>Mapa: © OpenStreetMap contributors · La posición puede variar dentro del edificio.</small>
+              <div className="live-hero-map-header"><strong>{t("Ubicación de")} {mapHero.name}</strong><button type="button" onClick={() => { setMapHeroId(null); setMapDismissed(true); }} aria-label={t("Cerrar mapa")}><X size={18} /></button></div>
+              <iframe title={t("Mapa de {name}", { name: mapHero.name })} src={heroMapUrl(mapHero)} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
+              <small>{t("Mapa: © OpenStreetMap contributors · La posición puede variar dentro del edificio.")}</small>
             </div>}
           </section>}</>}
         </main>
       )}
       {view === "profile" && (
         <main className="page account-page">
-          <span className="eyebrow">MI CUENTA</span>
-          <h1>Mi perfil</h1>
-          <p className="page-subtitle">{countriesMode ? "Tu nombre y país son públicos si aceptaste participar. El correo siempre es privado." : "Revisá tus datos. Usaremos tu correo para compartirte un premio cuando completes el pasaporte."}</p>
-          <form className="account-card" aria-label="Datos de tu perfil" onSubmit={(event) => void saveProfile(event)}>
+          <span className="eyebrow">{t("MI CUENTA")}</span>
+          <h1>{t("Mi perfil")}</h1>
+          <p className="page-subtitle">{countriesMode ? t("Tu nombre y país son públicos si aceptaste participar. El correo siempre es privado.") : t("Revisá tus datos. Usaremos tu correo para compartirte un premio cuando completes el pasaporte.")}</p>
+          <form className="account-card" aria-label={t("Datos de tu perfil")} onSubmit={(event) => void saveProfile(event)}>
             <span className="account-avatar"><UserRound size={28} /></span>
-            <label htmlFor="profile-name">Nombre</label><input id="profile-name" className="profile-edit-input" value={profileName} onChange={(event) => setProfileName(event.target.value)} minLength={2} maxLength={60} required disabled={profileBusy} />
-            {countriesMode && <><label htmlFor="profile-country">País o territorio</label><select id="profile-country" className="country-select" value={profileCountry} onChange={event=>setProfileCountry(event.target.value)} required disabled={profileBusy}><CountryOptions /></select><label className="country-consent"><input type="checkbox" checked={profileConsent} onChange={event=>setProfileConsent(event.target.checked)} required disabled={profileBusy} />Acepto publicar mi nombre y país en la comunidad y generar mi QR.</label></>}
-            <label htmlFor="profile-email">Correo electrónico{countriesMode ? " (opcional)" : ""}</label><input id="profile-email" className="profile-edit-input" type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} maxLength={254} required={!countriesMode} disabled={profileBusy} />
-            <p>{countriesMode ? "Los cambios de país se aplican a tus próximos encuentros. Los sellos ya registrados por otras personas se conservan." : "Podés corregir estos datos en cualquier momento. El correo sirve para enviarte el premio al completar el pasaporte."}</p>
-            <button className="primary-button" type="submit" disabled={profileBusy}>{profileBusy ? "Guardando…" : "Guardar cambios"}</button>
-            {profileMessage && <p role="status">{profileMessage}</p>}
+            <label htmlFor="profile-name">{t("Nombre")}</label><input id="profile-name" className="profile-edit-input" value={profileName} onChange={(event) => setProfileName(event.target.value)} minLength={2} maxLength={60} required disabled={profileBusy} />
+            {countriesMode && <><label htmlFor="profile-country">{t("País o territorio")}</label><select id="profile-country" className="country-select" value={profileCountry} onChange={event=>setProfileCountry(event.target.value)} required disabled={profileBusy}><CountryOptions /></select><label className="country-consent"><input type="checkbox" checked={profileConsent} onChange={event=>setProfileConsent(event.target.checked)} required disabled={profileBusy} />{t("Acepto publicar mi nombre y país en la comunidad y generar mi QR.")}</label></>}
+            <label htmlFor="profile-email">{t("Correo electrónico")}{countriesMode ? t(" (opcional)") : ""}</label><input id="profile-email" className="profile-edit-input" type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} maxLength={254} required={!countriesMode} disabled={profileBusy} />
+            <p>{countriesMode ? t("Los cambios de país se aplican a tus próximos encuentros. Los sellos ya registrados por otras personas se conservan.") : t("Podés corregir estos datos en cualquier momento. El correo sirve para enviarte el premio al completar el pasaporte.")}</p>
+            <button className="primary-button" type="submit" disabled={profileBusy}>{profileBusy ? t("Guardando…") : t("Guardar cambios")}</button>
+            {profileMessage && <p role="status">{t(profileMessage)}</p>}
           </form>
           {countriesMode && guest && <OwnBadge profileId={guest.guest.profileId} name={guest.guest.name} country={guest.guest.countryCode} />}
         </main>
       )}
-      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>Cargando tu mapa…</p></main>}><CountryPassport encounters={encounters} name={guest?.guest.name || session?.name || "Mi perfil"} profileId={guest?.guest.profileId} country={guest?.guest.countryCode} /></Suspense>}
+      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport encounters={encounters} name={guest?.guest.name || session?.name || t("Mi perfil")} profileId={guest?.guest.profileId} country={guest?.guest.countryCode} /></Suspense>}
       {view === "passport" && !countriesMode && (
         <main className="page passport-page">
           <div className="page-center">
-            <h1>Mi pasaporte</h1>
+            <h1>{t("Mi pasaporte")}</h1>
             <h2>{eventName}</h2>
-            <p>Coleccioná encuentros. Conectá con la comunidad.</p>
+            <p>{t("Coleccioná encuentros. Conectá con la comunidad.")}</p>
           </div>
           <div className="passport-ticket">
             <div className="ticket-brand">
               <Brand />
               {guest && !session && (
-                <small>
-                  PARTICIPANTE INVITADO
-                  <br />
+                <small>{t("PARTICIPANTE INVITADO")}<br />
                   <b>{guest.guest.name}</b>
                 </small>
               )}
-              <small>
-                EVENTO
-                <br />
+              <small>{t("EVENTO")}<br />
                 <b>{eventName}</b>
               </small>
-              <small>
-                AÑO
-                <br />
+              <small>{t("AÑO")}<br />
                 <b>2026</b>
               </small>
             </div>
@@ -1005,7 +985,7 @@ function App() {
             </span>
             <div className="ticket-progress">
               <strong>
-                {countriesMode ? `${passportCountries.length} países desbloqueados` : `${Math.min(collectedProfiles.length, 5)} de 5 encuentros`}
+                {countriesMode ? t(passportCountries.length === 1 ? "{count} país desbloqueado" : "{count} países desbloqueados", { count: passportCountries.length }) : t("{count} de 5 encuentros", { count: Math.min(collectedProfiles.length, 5) })}
               </strong>
               <div className="segments">
                 {Array.from({ length: 5 }, (_, index) => (
@@ -1016,20 +996,14 @@ function App() {
                 ))}
               </div>
             </div>
-            <span className="ticket-stamp">
-              COMUNIDAD
-              <br />
-              CONECTA
-              <br />
-              EXPLORA
-            </span>
+            <span className="ticket-stamp">{t("COMUNIDAD")}<br />{t("CONECTA")}<br />{t("EXPLORA")}</span>
           </div>
           <div className="badge-grid">
             {(
               [
                 { role: "hero", label: "Hero", count: heroEncounters, target: 2 },
                 { role: "builder", label: "Builder", count: builderEncounters, target: 1 },
-                { role: "community", label: "User Group", count: userGroupBadgeEarned ? 1 : 0, target: 1 },
+                { role: "community", label: t("User Group"), count: userGroupBadgeEarned ? 1 : 0, target: 1 },
                 { role: "student", label: "Student", count: studentEncounters, target: 1 },
               ] as const
             ).map(({ role, label, count, target }) => {
@@ -1043,7 +1017,7 @@ function App() {
                     {found ? <Users size={30} /> : <LockKeyhole size={24} />}
                   </span>
                   <strong>
-                    {label}
+                    {t(label)}
                   </strong>
                   <small>{Math.min(count, target)}/{target}</small>
                 </div>
@@ -1053,29 +1027,29 @@ function App() {
           <div className="reward-card">
             <Gift size={36} />
             <span>
-              <small>{rewardUnlocked ? "PREMIO DESBLOQUEADO" : "PRÓXIMO PREMIO"}</small>
+              <small>{rewardUnlocked ? t("PREMIO DESBLOQUEADO") : t("PRÓXIMO PREMIO")}</small>
               <strong>
                 {!rewardUnlocked
-                  ? `${countriesMode ? `${passportCountries.length} países desbloqueados` : `${Math.min(collectedProfiles.length, 5)} de 5 encuentros`}`
-                  : "¡Desbloqueado!"}
+                  ? `${countriesMode ? t(passportCountries.length === 1 ? "{count} país desbloqueado" : "{count} países desbloqueados", { count: passportCountries.length }) : t("{count} de 5 encuentros", { count: Math.min(collectedProfiles.length, 5) })}`
+                  : t("¡Desbloqueado!")}
               </strong>
-              <small>{rewardUnlocked ? "Completaste 2 Heroes, 1 Builder, User Group y 1 Student." : "Meta: 2 Heroes, 1 Builder, User Group y 1 Student."}</small>
+              <small>{rewardUnlocked ? t("Completaste 2 Heroes, 1 Builder, User Group y 1 Student.") : t("Meta: 2 Heroes, 1 Builder, User Group y 1 Student.")}</small>
             </span>
             <ChevronRight size={20} />
           </div>
           {guest && !session && rewardUnlocked && (
             <section className="guest-contact-card" aria-labelledby="guest-contact-title">
-              <span className="eyebrow">SEGUÍ EN CONTACTO</span>
-              <h2 id="guest-contact-title">La comunidad sigue después del evento.</h2>
-              <p>Dejanos un correo correcto para poder compartirte el premio que desbloqueaste al completar el pasaporte. Podés corregirlo en Mi perfil.</p>
+              <span className="eyebrow">{t("SEGUÍ EN CONTACTO")}</span>
+              <h2 id="guest-contact-title">{t("La comunidad sigue después del evento.")}</h2>
+              <p>{t("Dejanos un correo correcto para poder compartirte el premio que desbloqueaste al completar el pasaporte. Podés corregirlo en Mi perfil.")}</p>
               {guest.guest.contactConsent && guest.guest.email ? (
                 <div className="guest-contact-saved">
                   <span><Check size={18} /> {guest.guest.email}</span>
-                  <button type="button" onClick={() => void withdrawContact()} disabled={contactBusy}>Quitar correo</button>
+                  <button type="button" onClick={() => void withdrawContact()} disabled={contactBusy}>{t("Quitar correo")}</button>
                 </div>
               ) : (
                 <form onSubmit={(event) => void submitContact(event)}>
-                  <label htmlFor="guest-contact-email">Correo electrónico</label>
+                  <label htmlFor="guest-contact-email">{t("Correo electrónico")}</label>
                   <div className="input-wrap">
                     <Mail size={20} />
                     <input
@@ -1083,7 +1057,7 @@ function App() {
                       type="email"
                       value={contactEmail}
                       onChange={(event) => setContactEmail(event.target.value)}
-                      placeholder="tu@email.com"
+                      placeholder={t("tu@email.com")}
                       autoComplete="email"
                       required
                       disabled={contactBusy}
@@ -1096,21 +1070,19 @@ function App() {
                       onChange={(event) => setContactConsent(event.target.checked)}
                       required
                       disabled={contactBusy}
-                    />
-                    Autorizo que nos contacten por correo para compartir mi premio.
-                  </label>
+                    />{t("Autorizo que nos contacten por correo para compartir mi premio.")}</label>
                   <button className="primary-button" type="submit" disabled={contactBusy || !contactConsent}>
-                    {contactBusy ? "Guardando…" : "Quiero seguir en contacto"}
+                    {contactBusy ? t("Guardando…") : t("Quiero seguir en contacto")}
                     <ChevronRight size={18} />
                   </button>
                 </form>
               )}
-              {contactMessage && <p className="guest-contact-message" role="status">{contactMessage}</p>}
+              {contactMessage && <p className="guest-contact-message" role="status">{t(contactMessage)}</p>}
             </section>
           )}
           {collectedProfiles.length > 0 && (
             <section className="passport-people">
-              <h2>Tus encuentros</h2>
+              <h2>{t("Tus encuentros")}</h2>
               {collectedProfiles.map((profile) => (
                 <button
                   key={profile.id}
@@ -1121,7 +1093,7 @@ function App() {
                   <span>
                     <strong>{profile.name}</strong>
                     <small>
-                      {roleLabels[profile.role]} · {profile.city}
+                      {t(roleLabels[profile.role])} · {profile.city}
                     </small>
                   </span>
                   <ChevronRight size={18} />
@@ -1134,19 +1106,16 @@ function App() {
               className="text-button signout-button"
               type="button"
               onClick={() => void endSession()}
-            >
-              Cerrar sesión
-            </button>
+            >{t("Cerrar sesión")}</button>
           )}
         </main>
       )}
       {view === "scan" && (
         <main className="page camera-page">
           <div className="page-center">
-            <h1>
-              Escanear <em>badge</em>
+            <h1>{t("Escanear")} <em>{t("badge")}</em>
             </h1>
-            <p>Apuntá al QR de la persona que conociste</p>
+            <p>{t("Apuntá al QR de la persona que conociste")}</p>
           </div>
           <Steps stage={1} />
           <div className={`camera-stage ${cameraOpen ? "camera-active" : ""}`}>
@@ -1155,7 +1124,7 @@ function App() {
             ) : (
               <div className="camera-placeholder">
                 <QrCode size={105} />
-                <span>El encuentro empieza con un hola</span>
+                <span>{t("El encuentro empieza con un hola")}</span>
               </div>
             )}
             <div className="scan-frame">
@@ -1167,7 +1136,7 @@ function App() {
             <canvas ref={canvasRef} hidden />
           </div>
           <p className="camera-hint">
-            {message || "Escaneá el QR del badge para continuar"}
+            {t(message) || t("Escaneá el QR del badge para continuar")}
           </p>
           <div className="camera-controls">
             {!apiBaseUrl ? (
@@ -1179,7 +1148,7 @@ function App() {
                     .getElementById("demo-badges")
                     ?.scrollIntoView({ behavior: "smooth" })
                 }
-                aria-label="Ver badges de prueba"
+                aria-label={t("Ver badges de prueba")}
               >
                 <ImagePlus size={23} />
               </button>
@@ -1188,20 +1157,14 @@ function App() {
               className="shutter"
               type="button"
               onClick={() => (cameraOpen ? stopCamera() : openCamera("scan"))}
-              aria-label={cameraOpen ? "Cerrar cámara" : "Abrir cámara"}
+              aria-label={cameraOpen ? t("Cerrar cámara") : t("Abrir cámara")}
             >
               <ScanLine size={31} />
             </button>
-            <span className="camera-tip">
-              Después, sacate
-              <br />
-              una foto para
-              <br />
-              sumar el encuentro
-            </span>
+            <span className="camera-tip">{t("Después, sacate")}<br />{t("una foto para")}<br />{t("sumar el encuentro")}</span>
           </div>
           {!apiBaseUrl && <div className="demo-badges" id="demo-badges">
-            <small>BADGES DE PRUEBA</small>
+            <small>{t("BADGES DE PRUEBA")}</small>
             {profiles.map((profile) => (
               <button
                 key={profile.id}
@@ -1211,7 +1174,7 @@ function App() {
                 <Avatar profile={profile} />
                 <span>
                   {profile.name}
-                  <small>{roleLabels[profile.role]}</small>
+                  <small>{t(roleLabels[profile.role])}</small>
                 </span>
                 <QrCode size={18} />
               </button>
@@ -1222,21 +1185,20 @@ function App() {
       {view === "selfie" && (
         <main className="page camera-page">
           <div className="page-center">
-            <h1>
-              Selfie del <em>encuentro</em>
+            <h1>{t("Selfie del")} <em>{t("encuentro")}</em>
             </h1>
-            <p>Sacá una foto juntos para completar el encuentro.</p>
+            <p>{t("Sacá una foto juntos para completar el encuentro.")}</p>
           </div>
           <Steps stage={2} />
           <div className="camera-stage selfie-stage">
             {selfie ? (
-              <img src={selfie} alt="Selfie del encuentro" />
+              <img src={selfie} alt={t("Selfie del encuentro")} />
             ) : cameraOpen ? (
               <video ref={videoRef} muted playsInline />
             ) : (
               <div className="camera-placeholder">
                 <Users size={105} />
-                <span>Una foto para recordar este encuentro</span>
+                <span>{t("Una foto para recordar este encuentro")}</span>
               </div>
             )}
             <div className="selfie-frame" />
@@ -1244,14 +1206,13 @@ function App() {
           </div>
           <div className="selfie-with">
             <Avatar profile={pending || profiles[0]} />
-            <span>
-              Con {pending?.name || "tu nueva conexión"} ·{" "}
-              <em>{pending ? roleLabels[pending.role] : ""}</em>
+            <span>{t("Con")} {pending?.name || t("tu nueva conexión")} ·{" "}
+              <em>{pending ? t(roleLabels[pending.role]) : ""}</em>
             </span>
           </div>
           <p className="camera-hint">
-            {message ||
-              "La foto queda en esta sesión y no se sube al servidor."}
+            {t(message) ||
+              t("La foto queda en esta sesión y no se sube al servidor.")}
           </p>
           <div className="camera-controls">
             <button
@@ -1261,7 +1222,7 @@ function App() {
                 setSelfie(null);
                 if (cameraOpen) stopCamera();
               }}
-              aria-label="Repetir foto"
+              aria-label={t("Repetir foto")}
             >
               <X size={22} />
             </button>
@@ -1277,19 +1238,15 @@ function App() {
               }
               aria-label={
                 selfie
-                  ? "Repetir selfie"
+                  ? t("Repetir selfie")
                   : cameraOpen
-                    ? "Sacar selfie"
-                    : "Abrir cámara"
+                    ? t("Sacar selfie")
+                    : t("Abrir cámara")
               }
             >
               <Camera size={28} />
             </button>
-            <span className="camera-tip">
-              Sacá la foto
-              <br />
-              para ganar tu sello
-            </span>
+            <span className="camera-tip">{t("Sacá la foto")}<br />{t("para ganar tu sello")}</span>
           </div>
           <button
             className="primary-button finish-button"
@@ -1297,7 +1254,7 @@ function App() {
             disabled={!pending}
             onClick={finishEncounter}
           >
-            {selfie ? "Guardar encuentro" : "Continuar sin foto"}
+            {selfie ? t("Guardar encuentro") : t("Continuar sin foto")}
             <ChevronRight size={20} />
           </button>
         </main>
@@ -1306,16 +1263,14 @@ function App() {
         <main className="page success-page">
           <div className="page-center">
             <span className="confetti">✦ &nbsp; ✧ &nbsp; ✦</span>
-            <h1>
-              ¡Encuentro
-              <br />
-              <em>registrado!</em>
+            <h1>{t("¡Encuentro")}<br />
+              <em>{t("registrado!")}</em>
             </h1>
-            <p>{countriesMode ? newCountry ? "¡Un nuevo país en tu pasaporte!" : "Un nuevo encuentro, una historia más." : "Nueva persona en tu comunidad."}</p>
+            <p>{countriesMode ? newCountry ? t("¡Un nuevo país en tu pasaporte!") : t("Un nuevo encuentro, una historia más.") : t("Nueva persona en tu comunidad.")}</p>
           </div>
           <div className="success-photo">
             {selfie ? (
-              <img src={selfie} alt="Selfie del encuentro" />
+              <img src={selfie} alt={t("Selfie del encuentro")} />
             ) : (
               <div className="success-avatar">
                 <Avatar profile={pending} large />
@@ -1326,22 +1281,20 @@ function App() {
           <div className="success-person">
             <Avatar profile={pending} />
             <span>
-              <small>{countriesMode ? countryName(pending.countryCode).toUpperCase() : `${roleLabels[pending.role].toUpperCase()} ENCONTRADO`}</small>
+              <small>{countriesMode ? countryName(pending.countryCode).toUpperCase() : t("{role} ENCONTRADO", { role: t(roleLabels[pending.role]).toUpperCase() })}</small>
               <strong>
-                {pending.name} · {roleLabels[pending.role]}
+                {pending.name} · {t(roleLabels[pending.role])}
               </strong>
-              <small>Nueva persona en tu comunidad.</small>
+              <small>{t("Nueva persona en tu comunidad.")}</small>
             </span>
-            <span className="seal">
-              SELLO
-              <br />✦
+            <span className="seal">{t("SELLO")}<br />✦
             </span>
           </div>
           <div className="success-progress">
             <span>
-              <small>TU PASAPORTE</small>
+              <small>{t("TU PASAPORTE")}</small>
               <strong>
-                {countriesMode ? `${passportCountries.length} países desbloqueados` : `${Math.min(collectedProfiles.length, 5)} de 5 encuentros`}
+                {countriesMode ? t(passportCountries.length === 1 ? "{count} país desbloqueado" : "{count} países desbloqueados", { count: passportCountries.length }) : t("{count} de 5 encuentros", { count: Math.min(collectedProfiles.length, 5) })}
               </strong>
             </span>
             <BookOpen size={24} />
@@ -1356,8 +1309,8 @@ function App() {
           <div className="success-reward">
             <Gift size={27} />
             <span>
-              <strong>{countriesMode ? newCountry ? "¡Nuevo país desbloqueado!" : "¡Encuentro registrado!" : rewardUnlocked ? "¡Premio desbloqueado!" : "¡Nuevo sello desbloqueado!"}</strong>
-              <small>{countriesMode ? "Mirá tu colección en el mapa del pasaporte." : rewardUnlocked ? "Visitá tu pasaporte para verlo." : "Sumás un sello a tu pasaporte."}</small>
+              <strong>{countriesMode ? newCountry ? t("¡Nuevo país desbloqueado!") : t("¡Encuentro registrado!") : rewardUnlocked ? t("¡Premio desbloqueado!") : t("¡Nuevo sello desbloqueado!")}</strong>
+              <small>{countriesMode ? t("Mirá tu colección en el mapa del pasaporte.") : rewardUnlocked ? t("Visitá tu pasaporte para verlo.") : t("Sumás un sello a tu pasaporte.")}</small>
             </span>
             <Sparkles size={19} />
           </div>
@@ -1365,27 +1318,24 @@ function App() {
             className="primary-button"
             type="button"
             onClick={() => go("passport")}
-          >
-            Ver mi pasaporte <ChevronRight size={20} />
+          >{t("Ver mi pasaporte")} <ChevronRight size={20} />
           </button>
           <button
             className="text-button"
             type="button"
             onClick={() => go("discover")}
-          >
-            Seguir explorando
-          </button>
+          >{t("Seguir explorando")}</button>
         </main>
       )}
       {inApp && (
-        <nav className="bottom-nav" aria-label="Navegación principal">
+        <nav className="bottom-nav" aria-label={t("Navegación principal")}>
           <button
             className={view === "discover" ? "active" : ""}
             type="button"
             onClick={() => go("discover")}
           >
             <Compass size={21} />
-            <span>Descubrir</span>
+            <span>{copy.discover}</span>
           </button>
           <button
             className={
@@ -1395,7 +1345,7 @@ function App() {
             onClick={() => go("scan")}
           >
             <ScanLine size={22} />
-            <span>Escanear</span>
+            <span>{copy.scan}</span>
           </button>
           <button
             className={view === "passport" ? "active" : ""}
@@ -1403,7 +1353,7 @@ function App() {
             onClick={() => go("passport")}
           >
             <BookOpen size={22} />
-            <span>Pasaporte</span>
+            <span>{copy.passport}</span>
           </button>
           <button
             className={view === "profile" ? "active" : ""}
@@ -1411,7 +1361,7 @@ function App() {
             onClick={() => go("profile")}
           >
             <UserRound size={21} />
-            <span>Mi perfil</span>
+            <span>{t("Mi perfil")}</span>
           </button>
         </nav>
       )}
@@ -1430,19 +1380,20 @@ function App() {
   );
 }
 function Steps({ stage }: { stage: 1 | 2 }) {
+  useLanguage();
   return (
     <div className="steps">
       <span className={stage === 1 ? "current" : "done"}>
         {stage === 1 ? "1" : <Check size={16} />}
-        <small>Escanear</small>
+        <small>{t("Escanear")}</small>
       </span>
       <i />
       <span className={stage === 2 ? "current" : ""}>
-        2<small>Selfie</small>
+        2<small>{t("Selfie")}</small>
       </span>
       <i />
       <span>
-        3<small>Sello</small>
+        3<small>{t("Sello")}</small>
       </span>
     </div>
   );
@@ -1458,6 +1409,7 @@ function ProfileDialog({
   onClose: () => void;
   onScan: () => void;
 }) {
+  useLanguage();
   const [qr, setQr] = useState("");
   useEffect(() => {
     if (!collected) return;
@@ -1473,21 +1425,21 @@ function ProfileDialog({
         className="profile-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={`Perfil de ${profile.name}`}
+        aria-label={t("Perfil de {name}", { name: profile.name })}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <button
           className="sheet-close"
           type="button"
           onClick={onClose}
-          aria-label="Cerrar"
+          aria-label={t("Cerrar")}
         >
           <X size={20} />
         </button>
         <div className="sheet-identity">
           <Avatar profile={profile} large />
           <span>
-            <small>{roleLabels[profile.role]}</small>
+            <small>{t(roleLabels[profile.role])}</small>
             <h2>{profile.name}</h2>
             <p>{profile.title}</p>
           </span>
@@ -1499,31 +1451,29 @@ function ProfileDialog({
         {profile.superpower && <div className="detail-block">
           <Sparkles size={21} />
           <span>
-            <small>SUPERPODER EN LA COMUNIDAD</small>
+            <small>{t("SUPERPODER EN LA COMUNIDAD")}</small>
             <strong>{profile.superpower}</strong>
           </span>
         </div>}
         {profile.askMeAbout && <div className="detail-block">
           <Users size={21} />
           <span>
-            <small>PARA EMPEZAR UNA CHARLA</small>
-            <strong>
-              Preguntame sobre {profile.askMeAbout.toLowerCase()}.
+            <small>{t("PARA EMPEZAR UNA CHARLA")}</small>
+            <strong>{t("Preguntame sobre")} {profile.askMeAbout.toLowerCase()}.
             </strong>
           </span>
         </div>}
         {collected ? (
           <div className="qr-share">
-            {qr && <img src={qr} alt={`QR de ${profile.name}`} />}
+            {qr && <img src={qr} alt={t("QR de {name}", { name: profile.name })} />}
             <span>
-              <strong>En tu pasaporte</strong>
-              <small>Compartí este código para presentar a esta persona.</small>
+              <strong>{t("En tu pasaporte")}</strong>
+              <small>{t("Compartí este código para presentar a esta persona.")}</small>
             </span>
           </div>
         ) : (
           <button className="primary-button" type="button" onClick={onScan}>
-            <ScanLine size={20} /> Escanear su badge
-          </button>
+            <ScanLine size={20} /> {t("Escanear su badge")}</button>
         )}
       </section>
     </div>

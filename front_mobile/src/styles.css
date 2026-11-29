@@ -94,3 +94,5 @@
 .country-select:focus-visible,.world-map-heading button:focus-visible,.country-collection button:focus-visible,.country-person:focus-visible,.world-map-scroll:focus-visible{outline:2px solid #d6a5ff;outline-offset:3px}
 
 .country-encounters{padding:0;list-style:none;margin:8px 0 18px}.country-encounters li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #453354;font-size:.78rem}.country-encounters small{flex:none;color:#ac98c0;font-size:.68rem}
+.language-selector{display:flex;justify-content:flex-end;gap:.35rem;padding:.5rem 1rem;background:#10111f}.language-selector button{border:1px solid #625476;border-radius:6px;background:transparent;color:#fff;padding:.35rem .5rem;font-size:.7rem}.language-selector button[aria-pressed=true]{background:#a35cff;border-color:#a35cff}
+.language-selector button{min-width:44px;min-height:44px;font-weight:700}.language-selector button:focus-visible{outline:3px solid #d7b0ff;outline-offset:3px}
