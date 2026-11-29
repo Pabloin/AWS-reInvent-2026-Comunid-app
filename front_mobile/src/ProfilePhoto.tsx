@@ -20,7 +20,7 @@ async function resizePhoto(file:File):Promise<string> {
     return data;
   } finally {URL.revokeObjectURL(url);}
 }
-export function ProfilePhoto({guest,apiBaseUrl,onSave}:{guest:GuestSession;apiBaseUrl:string;onSave:(session:GuestSession)=>void}) {
+export function ProfilePhoto({guest,apiBaseUrl,onSave,compact=false}:{guest:GuestSession;apiBaseUrl:string;compact?:boolean;onSave:(session:GuestSession)=>void}) {
   const input=useRef<HTMLInputElement>(null);
   const nativeCamera=useRef<HTMLInputElement>(null);
   const video=useRef<HTMLVideoElement>(null);
@@ -70,10 +70,10 @@ export function ProfilePhoto({guest,apiBaseUrl,onSave}:{guest:GuestSession;apiBa
       onSave(updated);setCameraOpen(false);setCaptured(null);
     }catch {setMessage(t("photo.error"));}finally {setBusy(false);if(input.current)input.current.value="";if(nativeCamera.current)nativeCamera.current.value="";}
   }
-  return <div className="profile-photo-editor">
+  return <div className={compact?"profile-photo-editor profile-photo-compact":"profile-photo-editor"}>
     <button className="profile-photo-trigger" type="button" onClick={openCamera} disabled={busy} aria-haspopup="dialog">
       <span className="profile-photo-avatar">{photo?<img src={photo} alt={guest.guest.name}/>:<UserRound size={32}/>}<span className="profile-photo-camera"><Camera size={18}/></span></span>
-      <span><strong>{t(busy?"photo.uploading":photo?"photo.change":"photo.add")}</strong><small>{t("photo.selfie")}</small></span>
+      {!compact && <span><strong>{t(busy?"photo.uploading":photo?"photo.change":"photo.add")}</strong><small>{t("photo.selfie")}</small></span>}
     </button>
     <input ref={input} type="file" accept="image/*" hidden onChange={event=>void upload(event.target.files?.[0])}/>
     <input ref={nativeCamera} type="file" accept="image/*" capture="user" hidden onChange={event=>void upload(event.target.files?.[0])}/>
