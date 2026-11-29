@@ -13,12 +13,15 @@ export type BuilderProfile = {
   askMeAbout: string;
   story: string;
   color: string;
+  countryCode?: string;
 };
 
 export type Encounter = {
   builderId: string;
   collectedAt: string;
   eventId: string;
+  countryCode?: string;
+  profileName?: string;
 };
 
 export type Quest = {
@@ -37,15 +40,19 @@ export const roleLabels: Record<CommunityRole, string> = {
   legend: "Legend"
 };
 
-export function profileIdFromQr(payload: string): string {
+export function profileIdFromQr(payload: string, tenantId = "", tenantDomain = "comunid.app"): string {
   const normalized = payload.trim();
   if (normalized.startsWith("comunid:builder:")) {
-    return normalized.slice("comunid:builder:".length);
+    return tenantId ? "" : normalized.slice("comunid:builder:".length);
   }
 
   try {
     const url = new URL(normalized);
-    const match = url.pathname.match(/^\/b\/([^/]+)\/?$/);
+    const reserved = new Set(["www", "app", "mobile", "admin", "hero", "somos", "tenants"]);
+    const subdomain = url.hostname.endsWith(`.${tenantDomain}`) ? url.hostname.slice(0, -tenantDomain.length - 1) : "";
+    const badgeTenant = subdomain && !reserved.has(subdomain) ? subdomain : url.searchParams.get("tenant") || "";
+    if (badgeTenant !== tenantId) return "";
+    const match = url.pathname.match(/^\/(?:app\/)?b\/([^/]+)\/?$/);
     return match ? decodeURIComponent(match[1]) : "";
   } catch {
     return "";
@@ -57,7 +64,7 @@ export function questProgress(quest: Quest, profiles: BuilderProfile[], encounte
   return profiles.filter((profile) => uniqueIds.has(profile.id) && (!quest.role || profile.role === quest.role)).length;
 }
 
-export function collectEncounter(current: Encounter[], builderId: string, eventId = "nerdearla-2026"): Encounter[] {
+export function collectEncounter(current: Encounter[], builderId: string, eventId = "nerdearla-2026", snapshot?: Pick<Encounter, "countryCode" | "profileName" | "collectedAt">): Encounter[] {
   if (current.some((encounter) => encounter.builderId === builderId && encounter.eventId === eventId)) return current;
-  return [{ builderId, eventId, collectedAt: new Date().toISOString() }, ...current];
+  return [{ builderId, eventId, collectedAt: snapshot?.collectedAt || new Date().toISOString(), ...(snapshot?.countryCode ? { countryCode: snapshot.countryCode, profileName: snapshot.profileName } : {}) }, ...current];
 }

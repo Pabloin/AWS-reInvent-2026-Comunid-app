@@ -1,13 +1,34 @@
+import { tenantApiBase, tenantStorageKey, tenantId } from "../shared/tenant.js";
+import { countries, countryExperience } from "../shared/countries.js";
 import "./hero.css";
 
-const apiBase = String(import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
-const tokenKey = "comunid:community-access";
-const profileKey = "comunid:community-profile";
-const oldTokenKey = "comunid:hero-access";
-const oldProfileKey = "comunid:hero-profile";
+const apiBase = tenantApiBase(import.meta.env.VITE_API_BASE_URL);
+const tokenKey = tenantStorageKey("comunid:community-access");
+const profileKey = tenantStorageKey("comunid:community-profile");
+const oldTokenKey = tenantStorageKey("comunid:hero-access");
+const oldProfileKey = tenantStorageKey("comunid:hero-profile");
 const registration = document.querySelector("#registration");
 const nameInput = document.querySelector("#name");
-const communityInput = document.querySelector("#community");
+let communityInput = document.querySelector("#community");
+if (tenantId) {
+  const input = document.createElement("input");
+  input.id = "community"; input.name = "community"; input.required = true; input.maxLength = 120; input.value = tenantId;
+  communityInput.replaceWith(input); communityInput = input;
+  document.querySelector("header span").textContent = `SOMOS · ${tenantId.toUpperCase()}`;
+  fetch(`${apiBase}/health`).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => {
+    if (data.tenant?.name) {
+      document.querySelector("header span").textContent = `SOMOS · ${data.tenant.name.toUpperCase()}`;
+      if (communityInput.value === tenantId) communityInput.value = data.tenant.name;
+    }
+  }).catch(() => undefined);
+}
+if (countryExperience(tenantId)) {
+  const label = document.createElement("label"); label.textContent = "País o territorio";
+  const select = document.createElement("select"); select.id="country-code"; select.required=true;
+  const placeholder=document.createElement("option"); placeholder.value=""; placeholder.textContent="Elegí tu país"; select.append(placeholder);
+  countries.forEach(country=>{const option=document.createElement("option");option.value=country.code;option.textContent=country.name;select.append(option);});
+  label.append(select); nameInput.after(label);
+}
 const roleInput = document.querySelector("#role");
 const photoInput = document.querySelector("#photo");
 const photoPreview = document.querySelector("#photo-preview");
@@ -24,8 +45,8 @@ const stop = document.querySelector("#stop");
 const map = document.querySelector("#hero-map");
 const mapFrame = document.querySelector("#map-frame");
 const mapAccuracy = document.querySelector("#map-accuracy");
-let token = sessionStorage.getItem(tokenKey) || sessionStorage.getItem(oldTokenKey) || "";
-let profileId = sessionStorage.getItem(profileKey) || sessionStorage.getItem(oldProfileKey) || "";
+let token = sessionStorage.getItem(tokenKey) || (!tenantId && sessionStorage.getItem(oldTokenKey)) || "";
+let profileId = sessionStorage.getItem(profileKey) || (!tenantId && sessionStorage.getItem(oldProfileKey)) || "";
 let profileName = "";
 let watchId = null;
 let heartbeat = null;
@@ -154,7 +175,7 @@ registration.addEventListener("submit", async (event) => {
     const response = await fetch(apiBase + "/community/register", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: nameInput.value.trim(), role: roleInput.value, community: communityInput.value, photoDataUrl }),
+      body: JSON.stringify({ ...(document.querySelector("#country-code") ? {countryCode: document.querySelector("#country-code").value} : {}), name: nameInput.value.trim(), role: roleInput.value, community: communityInput.value, photoDataUrl }),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {

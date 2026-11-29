@@ -22,3 +22,19 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "tenant_domain" {
+  type    = string
+  default = ""
+}
+variable "unmanaged_certificate_domains" {
+  description = "Certificate domains whose ACM validation CNAME is already managed by another stack. Never import or overwrite those records here."
+  type        = set(string)
+  default     = []
+}
+
+variable "enable_cicd" {
+  type        = bool
+  default     = true
+  description = "Create the legacy GitHub IAM roles. The isolated tenants workflow uses its own restricted role."
+}
