@@ -1,4 +1,13 @@
 {
+  "reward.title": "Sua próxima insígnia",
+  "reward.complete": "Passaporte completo!",
+  "reward.earned": "Você desbloqueou sua insígnia. Continue fazendo conexões.",
+  "reward.goal": "5 pessoas diferentes ou 5 países. O que acontecer primeiro.",
+  "reward.people": "Pessoas",
+  "reward.countries": "Países",
+  "reward.view": "Ver minha insígnia",
+  "reward.continue": "Continuar conectando",
+  "reward.unlockedHint": "Sua insígnia está esperando no passaporte.",
   "recovery.sent": "Confira seu e-mail",
   "guest.eventPassport": "Passaporte re:Invent 2026",
   "guest.createPassport": "Crie seu",

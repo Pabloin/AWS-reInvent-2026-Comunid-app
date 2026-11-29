@@ -1,4 +1,13 @@
 {
+  "reward.title": "Your next badge",
+  "reward.complete": "Passport complete!",
+  "reward.earned": "You unlocked your badge. Keep making connections.",
+  "reward.goal": "5 different people or 5 countries. Whichever comes first.",
+  "reward.people": "People",
+  "reward.countries": "Countries",
+  "reward.view": "View my badge",
+  "reward.continue": "Keep connecting",
+  "reward.unlockedHint": "Your badge is waiting in your passport.",
   "recovery.sent": "Check your email",
   "guest.eventPassport": "re:Invent 2026 Passport",
   "guest.createPassport": "Create your",

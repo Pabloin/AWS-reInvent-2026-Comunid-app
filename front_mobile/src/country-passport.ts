@@ -3,6 +3,8 @@ import { countries } from "../../shared/countries";
 import type { Encounter } from "./domain";
 
 const names = new Map(countries.map(country => [country.code, country.name]));
+export const passportTarget = 5;
+export const passportGoalReached = (people: number, countryCount: number) => people >= passportTarget || countryCount >= passportTarget;
 export const countryName = (code?: string | null) => {
   if (!code || !names.has(code)) return t("País sin indicar");
   return new Intl.DisplayNames([getLanguage()], { type: "region" }).of(code) || names.get(code)!;

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { collectedCountries, mapCountryCode } from "./country-passport";
+import { collectedCountries, mapCountryCode, passportGoalReached } from "./country-passport";
 import { countryCode, countryExperience, countries } from "../../shared/countries";
 import type { Encounter } from "./domain";
 const encounter = (builderId: string, code?: string, extra: Partial<Encounter> = {}): Encounter => ({builderId,eventId:"reinvent-2026",collectedAt:"2026-12-01T10:00:00Z",countryCode:code,...extra});
@@ -19,3 +19,11 @@ it("keeps country validation and experience selection explicit",()=>{
 });
 
 it("maps island groups to the same country collection",()=>{expect(mapCountryCode("um-dq")).toBe("UM");expect(mapCountryCode("um-wq")).toBe("UM");expect(mapCountryCode("go")).toBe("TF");expect(mapCountryCode("ar")).toBe("AR");});
+
+it("completes the passport at five people OR five countries, whichever comes first",()=>{
+  expect(passportGoalReached(0,0)).toBe(false);
+  expect(passportGoalReached(4,4)).toBe(false);
+  expect(passportGoalReached(5,1)).toBe(true);
+  expect(passportGoalReached(1,5)).toBe(true);
+  expect(passportGoalReached(7,3)).toBe(true);
+});

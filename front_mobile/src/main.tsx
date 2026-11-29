@@ -65,7 +65,7 @@ import { nativeAndroid, nativeBadgeUrl, scanNativeBadge, takeNativeSelfie } from
 import { countryExperience } from "../../shared/countries";
 import { CountryOptions, OwnBadge } from "./CountryFields";
 const CountryPassport = lazy(() => import("./CountryPassport").then(module => ({ default: module.CountryPassport })));
-import { collectedCountries, countryName } from "./country-passport";
+import { collectedCountries, countryName, passportGoalReached } from "./country-passport";
 import "./styles.css";
 
 type View =
@@ -222,6 +222,8 @@ function App() {
     collectedIds.has(profile.id),
   );
   const passportCountries = useMemo(() => collectedCountries(encounters), [encounters, language]);
+  const passportPeopleCount = new Set(encounters.map(item=>item.builderId)).size;
+  const passportCompleted = passportGoalReached(passportPeopleCount,passportCountries.length);
   const heroEncounters = collectedProfiles.filter((profile) => profile.role === "hero").length;
   const builderEncounters = collectedProfiles.filter((profile) => profile.role === "builder").length;
   const studentEncounters = collectedProfiles.filter((profile) => profile.role === "student").length;
@@ -1033,7 +1035,7 @@ function App() {
           </form>
         </main>
       )}
-      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport online={online} encounters={encounters} profiles={profiles} country={guest?.guest.countryCode} role={guest?.guest.communityRole} name={guest?.guest.name || session?.name || t("Mi perfil")} brand={<Brand />} /></Suspense>}
+      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport profileId={guest?.guest.profileId || session?.userId} online={online} encounters={encounters} profiles={profiles} country={guest?.guest.countryCode} role={guest?.guest.communityRole} name={guest?.guest.name || session?.name || t("Mi perfil")} brand={<Brand />} /></Suspense>}
       {view === "passport" && !countriesMode && (
         <main className="page passport-page">
           <div className="page-center">
@@ -1348,16 +1350,16 @@ function App() {
             <div className="progress-track">
               <i
                 style={{
-                  width: `${Math.min(100, (collectedProfiles.length / 5) * 100)}%`,
+                  width: `${Math.min(100, ((countriesMode ? Math.max(passportPeopleCount,passportCountries.length) : collectedProfiles.length) / 5) * 100)}%`,
                 }}
               />
             </div>
           </div>
           <div className="success-reward">
-            <Gift size={27} />
+            {countriesMode && passportCompleted ? <Trophy size={27}/> : <Gift size={27} />}
             <span>
-              <strong>{countriesMode ? newCountry ? t("¡Nuevo país desbloqueado!") : t("¡Encuentro registrado!") : rewardUnlocked ? t("¡Premio desbloqueado!") : t("¡Nuevo sello desbloqueado!")}</strong>
-              <small>{countriesMode ? t("Mirá tu colección en el mapa del pasaporte.") : rewardUnlocked ? t("Visitá tu pasaporte para verlo.") : t("Sumás un sello a tu pasaporte.")}</small>
+              <strong>{countriesMode ? passportCompleted ? t("reward.complete") : newCountry ? t("¡Nuevo país desbloqueado!") : t("¡Encuentro registrado!") : rewardUnlocked ? t("¡Premio desbloqueado!") : t("¡Nuevo sello desbloqueado!")}</strong>
+              <small>{countriesMode ? passportCompleted ? t("reward.unlockedHint") : t("Mirá tu colección en el mapa del pasaporte.") : rewardUnlocked ? t("Visitá tu pasaporte para verlo.") : t("Sumás un sello a tu pasaporte.")}</small>
             </span>
             <Sparkles size={19} />
           </div>

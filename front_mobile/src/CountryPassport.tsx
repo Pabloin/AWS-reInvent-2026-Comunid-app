@@ -4,15 +4,19 @@ import { LockKeyhole, Users } from "lucide-react";
 import world from "@svg-maps/world";
 import type { BuilderProfile, Encounter } from "./domain";
 import { communityRoles, communityRoleLabel, CommunityRoleIcon } from "./community-roles";
+import { PassportReward } from "./PassportReward";
 import { collectedCountries, countryName, mapCountryCode } from "./country-passport";
 
-export function CountryPassport({encounters,profiles,name,country,role,online,brand}:{encounters:Encounter[];profiles:BuilderProfile[];name:string;country?:string;role?:string;online:boolean;brand:ReactNode}) {
+export function CountryPassport({encounters,profiles,name,country,role,online,brand,profileId}:{encounters:Encounter[];profiles:BuilderProfile[];name:string;country?:string;role?:string;online:boolean;brand:ReactNode;profileId?:string}) {
   const { language } = useLanguage();
   const collection=useMemo(()=>collectedCountries(encounters),[encounters,language]);
   const people=useMemo(()=>[...new Map(encounters.map(item=>[`${item.eventId}:${item.builderId}`,item])).values()],[encounters]);
   const unlocked=new Set(collection.map(item=>item.code));
   const [selected,setSelected]=useState("");
   const [profileOpen,setProfileOpen]=useState(false);
+  const [encounterPin,setEncounterPin]=useState<string|null>(null);
+  const [countryPins,setCountryPins]=useState<Record<string,{x:number;y:number}>>({});
+  const countryPaths=useRef(new Map<string,SVGPathElement>());
   const pinElement=useRef<SVGGElement>(null);
   const mapCard=useRef<HTMLElement>(null);
   const [popupPosition,setPopupPosition]=useState({left:12,top:140});
@@ -20,18 +24,26 @@ export function CountryPassport({encounters,profiles,name,country,role,online,br
     const marker=pinElement.current?.getBoundingClientRect();
     const card=mapCard.current?.getBoundingClientRect();
     if(marker && card)setPopupPosition({left:Math.max(8,Math.min(card.width-228,marker.left-card.left+marker.width/2-110)),top:Math.max(135,marker.top-card.top-10)});
+    setEncounterPin(null);
     setProfileOpen(value=>!value);
   }
 
+  function toggleEncounter(code:string,marker:SVGGElement){
+    const bounds=marker.getBoundingClientRect();const card=mapCard.current?.getBoundingClientRect();
+    if(card)setPopupPosition({left:Math.max(8,Math.min(card.width-228,bounds.left-card.left+bounds.width/2-110)),top:Math.max(135,bounds.top-card.top-10)});
+    setProfileOpen(false);setEncounterPin(current=>current===code?null:code);
+  }
   const [zoom,setZoom]=useState(1);
   const selectedCountry=collection.find(item=>item.code===selected);
-  const ownCountryPath=useRef<SVGPathElement>(null);
   const [pin,setPin]=useState<{x:number;y:number}|null>(null);
   useEffect(()=>{
-    const path=ownCountryPath.current;
-    if(!path){setPin(null);return;}
-    const box=path.getBBox();setPin({x:box.x+box.width/2,y:box.y+box.height/2});
-  },[country]);
+    const path=countryPaths.current.get(country || "");
+    if(path){const box=path.getBBox();setPin({x:box.x+box.width/2,y:box.y+box.height/2});}else setPin(null);
+    const points:Record<string,{x:number;y:number}>={};
+    for(const item of collection){const shape=countryPaths.current.get(item.code);if(shape){const box=shape.getBBox();points[item.code]={x:box.x+box.width/2+(item.code===country?26:0),y:box.y+box.height/2};}}
+    setCountryPins(points);
+  },[country,collection]);
+  useEffect(()=>{setProfileOpen(false);setEncounterPin(null);},[zoom]);
   return <main className="page country-passport"><span className="eyebrow">{t("RE:INVENT 2026 · MI PASAPORTE")}</span><h1>{t("Un mundo de")} <em>{t("encuentros.")}</em></h1><p className="page-subtitle">{t("Cada persona tiene una historia. Cada país, una nueva conexión.")}</p>
     <section className="passport-ticket reinvent-ticket" aria-label={t("Mi pasaporte")}>
       <div className="ticket-brand">{brand}<small>{t("PARTICIPANTE INVITADO")}<br /><b>{name}</b></small><small>{t("EVENTO")}<br /><b>re:Invent 2026</b></small></div>
@@ -41,13 +53,16 @@ export function CountryPassport({encounters,profiles,name,country,role,online,br
     </section>
     <section className="reinvent-stamps" aria-label={t("Sellos de la comunidad")}><h2>{t("Sellos de la comunidad")}</h2><div className="badge-grid">{communityRoles.map(stampRole=>{const count=people.filter(person=>{const profile=profiles.find(item=>item.id===person.builderId);return (person.communityRole || (profile ? profile.communityRole || "community-member" : undefined))===stampRole;}).length;return <div className={count ? "badge-item earned" : "badge-item"} key={stampRole}><span className="hex-badge">{count ? <CommunityRoleIcon role={stampRole} /> : <LockKeyhole size={24} />}</span><strong>{communityRoleLabel(stampRole)}</strong><small>{count}</small></div>;})}</div></section>
     <div className="country-stats"><div><strong>{collection.length}</strong><span>{t(collection.length===1?"stats.country":"stats.countries")}</span></div><div><strong>{people.length}</strong><span>{t(people.length===1?"stats.person":"stats.people")}</span></div><div><strong>5</strong><span>{t("stats.target")}</span></div></div>
+    <PassportReward people={new Set(people.map(person=>person.builderId)).size} countries={collection.length} name={name} profileId={profileId}/>
     <section ref={mapCard} className="world-map-card" aria-label={t("Mapa de países recolectados")}><div className="world-map-heading"><div><button type="button" onClick={()=>setZoom(value=>Math.max(1,value-.5))} disabled={zoom===1} aria-label={t("Alejar mapa")}>−</button><button type="button" onClick={()=>setZoom(value=>Math.min(3,value+.5))} disabled={zoom===3} aria-label={t("Acercar mapa")}>+</button></div></div>
-      <div className={zoom===1?"world-map-scroll map-fit":"world-map-scroll"} onScroll={()=>setProfileOpen(false)} tabIndex={0} aria-label={t("Mapa mundial; usá el zoom y desplazate para explorar")}><svg viewBox={world.viewBox} style={{width:`${zoom*100}%`}} role="group" aria-label={`${collection.length} ${t("países desbloqueados")}`}>
-        {world.locations.map((location: {id:string;name:string;path:string})=>{const code=mapCountryCode(location.id);const earned=unlocked.has(code);return <path ref={code===country?ownCountryPath:undefined} key={location.id} d={location.path} className={`${earned?"country-earned":"country-locked"}${selected===code?" country-selected":""}`} role={earned?"button":undefined} tabIndex={earned?0:undefined} aria-label={earned?`${countryName(code)}, ${t("país desbloqueado")}`:undefined} onClick={earned?()=>setSelected(code):undefined} onKeyDown={earned?event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelected(code);}}:undefined}><title>{countryName(code)}</title></path>;})}
+      <div className={zoom===1?"world-map-scroll map-fit":"world-map-scroll"} onScroll={()=>{setProfileOpen(false);setEncounterPin(null);}} tabIndex={0} aria-label={t("Mapa mundial; usá el zoom y desplazate para explorar")}><svg viewBox={world.viewBox} style={{width:`${zoom*100}%`}} role="group" aria-label={`${collection.length} ${t("países desbloqueados")}`}>
+        {world.locations.map((location: {id:string;name:string;path:string})=>{const code=mapCountryCode(location.id);const earned=unlocked.has(code);return <path ref={element=>{if(element)countryPaths.current.set(code,element);else countryPaths.current.delete(code);}} key={location.id} d={location.path} className={`${earned?"country-earned":"country-locked"}${selected===code?" country-selected":""}`} role={earned?"button":undefined} tabIndex={earned?0:undefined} aria-label={earned?`${countryName(code)}, ${t("país desbloqueado")}`:undefined} onClick={earned?()=>setSelected(code):undefined} onKeyDown={earned?event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelected(code);}}:undefined}><title>{countryName(code)}</title></path>;})}
+        {collection.map(item=>{const point=countryPins[item.code];if(!point)return null;return <g key={item.code} className="own-country-pin encounter-country-pin" transform={`translate(${point.x} ${point.y})`} role="button" tabIndex={0} aria-expanded={encounterPin===item.code} aria-label={`${item.name} · ${item.encounters} ${t(item.encounters===1?"encuentro":"encuentros")}`} onClick={event=>toggleEncounter(item.code,event.currentTarget)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleEncounter(item.code,event.currentTarget);}if(event.key==="Escape")setEncounterPin(null);}}><title>{item.name}</title><path d="M0 0 C-4 -6 -14 -16 -14 -25 A14 14 0 1 1 14 -25 C14 -16 4 -6 0 0Z"/>{item.encounters>1?<text x="0" y="-25" textAnchor="middle" dominantBaseline="central">{item.encounters}</text>:<circle cx="0" cy="-25" r="5"/>}</g>;})}
         {pin && <g ref={pinElement} className="own-country-pin" transform={`translate(${pin.x} ${pin.y})`} role="button" tabIndex={0} aria-expanded={profileOpen} aria-label={`${name} · ${countryName(country)}`} onClick={toggleProfile} onKeyDown={event=>{if(event.key==="Enter" || event.key===" "){event.preventDefault();toggleProfile();}if(event.key==="Escape")setProfileOpen(false);}}><title>{name} · {countryName(country)}</title><path d="M0 0 C-4 -6 -14 -16 -14 -25 A14 14 0 1 1 14 -25 C14 -16 4 -6 0 0Z"/><circle cx="0" cy="-25" r="5"/></g>}
       </svg></div>
       {pin && <button className="own-country-caption own-country-trigger" type="button" onClick={toggleProfile} aria-expanded={profileOpen}><span className={online?"map-presence-dot is-online":"map-presence-dot is-offline"} role="img" aria-label={t(online?"En línea":"Fuera de línea")} title={t(online?"En línea":"Fuera de línea")}>●</span> {name} · {countryName(country)}</button>}
       {pin && profileOpen && <button type="button" className="map-profile-card map-profile-popup" style={{left:popupPosition.left,top:popupPosition.top}} onClick={()=>setProfileOpen(false)} aria-label={t("Cerrar")}><div><strong>{name}</strong><small><CommunityRoleIcon role={role}/>{communityRoleLabel(role)}</small><small>{countryName(country)}</small></div></button>}
+      {encounterPin && countryPins[encounterPin] && <button type="button" className="map-profile-card map-profile-popup encounter-pin-popup" style={{left:popupPosition.left,top:popupPosition.top}} onClick={()=>setEncounterPin(null)} aria-label={t("Cerrar")}><div><small>{countryName(encounterPin)}</small>{people.filter(person=>person.countryCode===encounterPin).map(person=>{const profile=profiles.find(item=>item.id===person.builderId);const personRole=person.communityRole || profile?.communityRole;return <div className="pin-encounter-person" key={`${person.eventId}:${person.builderId}`}><strong>{person.profileName || profile?.name || t("Participante")}</strong><small><CommunityRoleIcon role={personRole}/>{communityRoleLabel(personRole)}</small></div>;})}</div></button>}
       <p className="world-map-legend"><span /> {t("País desbloqueado con un encuentro")}</p>{(selectedCountry || collection.length > 0) && <p className="country-map-selection" aria-live="polite">{selectedCountry?`${selectedCountry.name} · ${selectedCountry.encounters} ${selectedCountry.encounters===1?t("encuentro"):t("encuentros")}`:t("Tocá un país iluminado para ver tus encuentros.")}</p>}
       {selectedCountry && <ul className="country-encounters">{encounters.filter(item=>item.countryCode===selectedCountry.code).map(item=><li key={`${item.eventId}:${item.builderId}`}><strong>{item.profileName || t("Participante")}</strong><small>{new Date(item.collectedAt).toLocaleDateString(language)}</small></li>)}</ul>}
       <small className="world-map-credit">{t("Mapa:")} <a href="https://mapsvg.com/maps/world" target="_blank" rel="noreferrer">MapSVG</a> / <a href="https://github.com/VictorCazanave/svg-maps/tree/master/packages/world" target="_blank" rel="noreferrer">@svg-maps/world</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>{t(". Colores adaptados para Comunid.")}</small>
