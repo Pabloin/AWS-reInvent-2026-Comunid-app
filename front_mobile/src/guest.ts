@@ -10,6 +10,8 @@ export type GuestProfile = {
   profileId?: string;
   profileConsent?: boolean;
   communityRole?: string;
+  photoVersion?: string;
+  photoDataUrl?: string;
 };
 
 export type GuestSession = {

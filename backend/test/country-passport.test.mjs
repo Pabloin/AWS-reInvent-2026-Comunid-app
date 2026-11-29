@@ -26,6 +26,13 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
     assert.equal((await call("POST","/guests",null,{name:"Invalid role",countryCode:"AR",profileConsent:true,communityRole:"admin"})).statusCode,422);
     const create=async(name,country)=>{const response=await call("POST","/guests",null,{name,email:`${name}@example.test`,countryCode:country,profileConsent:true});assert.equal(response.statusCode,201);return data(response);};
     const alice=await create("Alice","AR"),bob=await create("Bob","PY"),carol=await create("Carol","PY");
+    assert.equal((await call("PUT","/guests/me/photo",null,{photoDataUrl:"invalid"})).statusCode,401);
+    assert.equal((await call("PUT","/guests/me/photo",alice.token,{photoDataUrl:"invalid"})).statusCode,422);
+    const photoDataUrl="data:image/jpeg;base64,"+Buffer.from([255,216,255,224]).toString("base64");
+    const upload=await call("PUT","/guests/me/photo",alice.token,{photoDataUrl,profileId:bob.guest.profileId});
+    assert.equal(upload.statusCode,200);assert.ok(data(upload).guest.photoVersion);
+    assert.equal((await call("GET",`/profiles/${alice.guest.profileId}/photo`)).statusCode,200);
+    assert.equal((await call("GET",`/profiles/${bob.guest.profileId}/photo`)).statusCode,404);
     assert.equal((await call("GET","/guests/me/messages")).statusCode,401);
     const sent=await call("POST","/guests/me/messages",alice.token,{recipientId:bob.guest.profileId,text:"Hola Bob",senderId:carol.guest.profileId});
     assert.equal(sent.statusCode,201);

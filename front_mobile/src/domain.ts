@@ -15,6 +15,7 @@ export type BuilderProfile = {
   color: string;
   countryCode?: string;
   communityRole?: string;
+  photoVersion?: string;
 };
 
 export type Encounter = {

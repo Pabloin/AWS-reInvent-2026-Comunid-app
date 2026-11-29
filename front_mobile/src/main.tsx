@@ -1,3 +1,4 @@
+import { ProfilePhoto, guestPhotoUrl } from "./ProfilePhoto";
 import { ParticipantMessages } from "./ParticipantMessages";
 import { LanguageSelector } from "./LanguageSelector";
 import { CommunityRoleIcon, CommunityRoleSelector, communityRoleLabel } from "./community-roles";
@@ -113,7 +114,7 @@ function Avatar({
   profile: BuilderProfile;
   large?: boolean;
 }) {
-  const photoUrl = (!tenantId ? heroPhotoUrl(profile.id) : null) || (profile.id.startsWith("member-") ? apiBaseUrl + "/profiles/" + profile.id + "/photo" : null);
+  const photoUrl = (!tenantId ? heroPhotoUrl(profile.id) : null) || (profile.id.startsWith("member-") ? apiBaseUrl + "/profiles/" + profile.id + "/photo" + (profile.photoVersion ? "?v=" + profile.photoVersion : "") : null);
   const [photoFailed, setPhotoFailed] = useState(false);
   useEffect(() => setPhotoFailed(false), [photoUrl]);
   const showPhoto = photoUrl && !photoFailed;
@@ -532,7 +533,7 @@ function App() {
     }
   }
   const participantRows: BuilderProfile[] = guest?.guest.profileId ? [
-    { id: guest.guest.profileId, name: guest.guest.name, role: "builder", communityRole: guest.guest.communityRole, countryCode: guest.guest.countryCode, title: "", city: "", community: "", superpower: "", askMeAbout: "", story: "", color: "#A35CFF" },
+    { id: guest.guest.profileId, name: guest.guest.name, role: "builder", communityRole: guest.guest.communityRole, photoVersion: guest.guest.photoVersion, countryCode: guest.guest.countryCode, title: "", city: "", community: "", superpower: "", askMeAbout: "", story: "", color: "#A35CFF" },
     ...profiles.filter(profile => profile.id !== guest.guest.profileId),
   ] : profiles;
   async function toggleOnline() {
@@ -999,9 +1000,9 @@ function App() {
           {!countriesMode && <span className="eyebrow">{t("MI CUENTA")}</span>}
           <h1>{t("Mi perfil")}</h1>
           <p className="page-subtitle">{countriesMode ? t("Dejá que la comunidad te encuentre") : t("Revisá tus datos. Usaremos tu correo para compartirte un premio cuando completes el pasaporte.")}</p>
-          {countriesMode && guest && <OwnBadge profileId={guest.guest.profileId} name={guest.guest.name} country={guest.guest.countryCode} role={guest.guest.communityRole} localDemo={guest.token === "local-demo"} />}
+          {countriesMode && guest && <OwnBadge profileId={guest.guest.profileId} name={guest.guest.name} country={guest.guest.countryCode} role={guest.guest.communityRole} photo={guestPhotoUrl(guest,apiBaseUrl)} localDemo={guest.token === "local-demo"} />}
           <form className="account-card" aria-label={t("Datos de tu perfil")} onSubmit={(event) => void saveProfile(event)}>
-            <div className="account-card-header"><span className="account-avatar"><UserRound size={28} /></span><LanguageSelector /></div>
+            <div className="account-card-header">{countriesMode && guest ? <ProfilePhoto guest={guest} apiBaseUrl={apiBaseUrl} onSave={updated=>{saveGuestSession(updated);setGuest(updated);}}/> : <span className="account-avatar"><UserRound size={28} /></span>}<LanguageSelector /></div>
             <label htmlFor="profile-name">{t("Nombre")}</label><input id="profile-name" className="profile-edit-input" value={profileName} onChange={(event) => setProfileName(event.target.value)} minLength={2} maxLength={60} required disabled={profileBusy} />
             {countriesMode && <CommunityRoleSelector name="profile-role" value={profileRole} onChange={setProfileRole} disabled={profileBusy} />}
             {countriesMode && <><label htmlFor="profile-country">{t("País o territorio")}</label><select id="profile-country" className="country-select" value={profileCountry} onChange={event=>setProfileCountry(event.target.value)} required disabled={profileBusy}><CountryOptions /></select><label className="country-consent"><input type="checkbox" checked={profileConsent} onChange={event=>setProfileConsent(event.target.checked)} required disabled={profileBusy} />{t("Acepto publicar mi nombre y país en la comunidad y generar mi QR.")}</label></>}

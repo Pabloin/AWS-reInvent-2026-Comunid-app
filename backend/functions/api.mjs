@@ -90,6 +90,7 @@ function guestPublic(item) {
     eventId: item.eventId,
     ...(item.countryCode ? { countryCode: item.countryCode } : {}),
     ...(item.communityRole ? { communityRole: item.communityRole } : {}),
+    ...(item.photoVersion ? { photoVersion: item.photoVersion } : {}),
     ...(item.profileId ? { profileId: item.profileId, profileConsent: item.profileConsent === true } : {})
   };
 }
@@ -144,7 +145,7 @@ async function createGuest(event) {
 async function publishGuestProfile(guest) {
   if (!guest.profileConsent || !guest.countryCode || !guest.profileId) return;
   const existing = await persistedProfile(guest.profileId);
-  const profile = { id: guest.profileId, name: guest.name, role: "builder", communityRole: guest.communityRole || "community-member", title: "Participante de re:Invent", city: "", community: "re:Invent", superpower: "", askMeAbout: "", story: "", color: "#A35CFF", consent: true, faceConsent: existing?.faceConsent === true, countryCode: guest.countryCode };
+  const profile = { id: guest.profileId, name: guest.name, role: "builder", communityRole: guest.communityRole || "community-member", ...(guest.photoVersion ? { photoVersion: guest.photoVersion } : {}), title: "Participante de re:Invent", city: "", community: "re:Invent", superpower: "", askMeAbout: "", story: "", color: "#A35CFF", consent: true, faceConsent: existing?.faceConsent === true, countryCode: guest.countryCode };
   await database.send(new PutCommand({ TableName: tableName, Item: { pk: `EVENT#${currentEventId()}`, sk: `PROFILE#${profile.id}`, entityType: "PROFILE", eventId: currentEventId(), ...profile, createdAt: existing?.createdAt || guest.createdAt, updatedAt: new Date().toISOString() } }));
 }
 
@@ -366,6 +367,20 @@ async function guestRoute(event, method, parts) {
   }
   const guest = await guestFromRequest(event);
   if (!guest) return json(event, 401, { error: "guest_authentication_required" });
+  if (collectsCountries() && method === "PUT" && parts[1] === "me" && parts[2] === "photo" && parts.length === 3) {
+    if (!guest.profileId || !guest.profileConsent) return json(event, 422, { error: "public_profile_required" });
+    const input = parseBody(event);
+    if (typeof input.photoDataUrl !== "string" || input.photoDataUrl.length > 245000) return json(event, 422, { error: "photo_invalid" });
+    let bytes;
+    try { bytes = imageBytes(input.photoDataUrl); } catch { return json(event, 422, { error: "photo_invalid" }); }
+    if (bytes.length > 180000) return json(event, 422, { error: "photo_invalid" });
+    await database.send(new PutCommand({ TableName: tableName, Item: { pk: `PROFILE#${guest.profileId}`, sk: "PHOTO", contentType: input.photoDataUrl.startsWith("data:image/png;") ? "image/png" : "image/jpeg", imageBase64: bytes.toString("base64") } }));
+    const photoVersion = randomUUID();
+    await database.send(new UpdateCommand({ TableName: tableName, Key: { pk: guest.pk, sk: guest.sk }, UpdateExpression: "SET #photo = :photo", ExpressionAttributeNames: { "#photo": "photoVersion" }, ExpressionAttributeValues: { ":photo": photoVersion }, ConditionExpression: "attribute_exists(pk) AND attribute_exists(sk)" }));
+    const updated = { ...guest, photoVersion };
+    await publishGuestProfile(updated);
+    return json(event, 200, { guest: guestPublic(updated) });
+  }
   if (collectsCountries() && parts[1] === "me" && parts[2] === "messages" && parts.length === 3) {
     if (!guest.profileId || !guest.profileConsent) return json(event, 422, { error: "public_profile_required" });
     const pk = `MESSAGES#${currentEventId()}#${guest.profileId}`;
