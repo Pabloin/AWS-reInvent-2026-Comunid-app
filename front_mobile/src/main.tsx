@@ -1,4 +1,5 @@
 import { LanguageSelector } from "./LanguageSelector";
+import { CommunityRoleSelector, communityRoleLabel } from "./community-roles";
 import { t, useLanguage } from "./translations";
 import { tenantId, tenantStorageKey, tenantApiBase, tenantProfileUrl } from "../../shared/tenant";
 import React, { useEffect, useMemo, useRef, useState, lazy, Suspense, type FormEvent } from "react";
@@ -130,20 +131,16 @@ function Avatar({
 }
 function Brand() {
   return (
-    <span className="brand-wrap" aria-label="comunid.app">
-      <span className="brand-icon">
-        <img src="/brand/logo-comunid-app.png" alt="" />
-      </span>
-      <span className="brand-word">
-        comunid<span>.app</span>
-      </span>
+    <span className="brand-wrap">
+      <img className="brand-logo brand-logo-dark" src="/brand/logo-comunid-app-dark.png" alt="comunid.app" />
+      <img className="brand-logo brand-logo-light" src="/brand/logo-comunid-app.png" alt="" aria-hidden="true" />
     </span>
   );
 }
 
 function App() {
   const { language, copy } = useLanguage();
-  const [eventName, setEventName] = useState(import.meta.env.VITE_EVENT_NAME || tenantId || "Nerdearla 2026");
+  const [eventName, setEventName] = useState(tenantId === "reinvent" ? "re:Invent 2026" : import.meta.env.VITE_EVENT_NAME || tenantId || "Nerdearla 2026");
   useEffect(() => {
     if (!tenantId || !apiBaseUrl) return;
     let active = true;
@@ -162,6 +159,8 @@ function App() {
   const [guest, setGuest] = useState<GuestSession | null>(readGuestSession);
   const [guestName, setGuestName] = useState("");
   const [guestCountry, setGuestCountry] = useState("");
+  const [guestRole, setGuestRole] = useState("community-member");
+  const [profileRole, setProfileRole] = useState("community-member");
   const [guestProfileConsent, setGuestProfileConsent] = useState(false);
   const [profileCountry, setProfileCountry] = useState("");
   const [profileConsent, setProfileConsent] = useState(false);
@@ -172,6 +171,7 @@ function App() {
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
   const [guestBusy, setGuestBusy] = useState(false);
+  const [guestSubmitted, setGuestSubmitted] = useState(false);
   const [guestError, setGuestError] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactConsent, setContactConsent] = useState(false);
@@ -228,8 +228,9 @@ function App() {
     setProfileName(session?.name || guest?.guest.name || "");
     setProfileEmail(session?.email || guest?.guest.email || "");
     setProfileCountry(guest?.guest.countryCode || "");
+    setProfileRole(guest?.guest.communityRole || "community-member");
     setProfileConsent(guest?.guest.profileConsent === true);
-  }, [session, guest?.guest.name, guest?.guest.email, guest?.guest.countryCode, guest?.guest.profileConsent]);
+  }, [session, guest?.guest.name, guest?.guest.email, guest?.guest.countryCode, guest?.guest.profileConsent, guest?.guest.communityRole]);
   useEffect(() => {
     if (!apiBaseUrl)
       localStorage.setItem(encounterKey, JSON.stringify(encounters));
@@ -425,11 +426,16 @@ function App() {
   }
   async function beginAsGuest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setGuestBusy(true);
+    setGuestSubmitted(true);
     setGuestError("");
+    const nameInvalid = guestName.trim().length < 2 || guestName.trim().length > 60;
+    const emailInvalid = (!countriesMode || guestEmail.trim().length > 0) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim());
+    const firstInvalid = nameInvalid ? "guest-name" : countriesMode && !guestCountry ? "guest-country" : countriesMode && !guestProfileConsent ? "guest-consent" : emailInvalid ? "guest-email" : "";
+    if (firstInvalid) { document.getElementById(firstInvalid)?.focus(); return; }
+    setGuestBusy(true);
     try {
       if (authEnabled && !apiBaseUrl) throw new Error(t("La API no está configurada."));
-      const created = await createGuest(guestName, guestEmail, apiBaseUrl, countriesMode ? { countryCode: guestCountry, profileConsent: guestProfileConsent } : {});
+      const created = await createGuest(guestName, guestEmail, apiBaseUrl, countriesMode ? { countryCode: guestCountry, profileConsent: guestProfileConsent, communityRole: guestRole } : {});
       saveGuestSession(created);
       setGuest(created);
       setSession(null);
@@ -455,7 +461,7 @@ function App() {
     setProfileMessage("");
     try {
       if (guest) {
-        const updated = await updateGuestProfile(guest, apiBaseUrl, profileName, profileEmail, countriesMode ? { countryCode: profileCountry, profileConsent } : {});
+        const updated = await updateGuestProfile(guest, apiBaseUrl, profileName, profileEmail, countriesMode ? { countryCode: profileCountry, profileConsent, communityRole: profileRole } : {});
         saveGuestSession(updated);
         setGuest(updated);
         setProfileName(updated.guest.name);
@@ -662,15 +668,13 @@ function App() {
     );
   return (
     <div className="app-shell">
-      <LanguageSelector />
       {view === "welcome" && (
         <main className="intro-screen">
           <div className="intro-top">
             <Brand />
-            <span className="event-pill">
-              <MapPin size={14} /> {eventName}
-            </span>
+            <LanguageSelector />
           </div>
+          <span className="event-pill intro-event"><MapPin size={14} /> {tenantId === "reinvent" ? "re:Invent 2026" : eventName}</span>
           <div className="intro-art" aria-hidden="true">
             <div className="art-orbit" />
             <div className="art-book">
@@ -684,11 +688,11 @@ function App() {
               </div>
               <div className="art-page art-stamps">
                 <span>
-                  ✦<br />{t("HERO")}</span>
+                  ✦<br />HERO</span>
                 <span>
-                  ✧<br />{t("BUILDER")}</span>
+                  ✧<br />BUILDER</span>
                 <span>
-                  ✦<br />{t("COMMUNITY")}</span>
+                  ✦<br />COMMUNITY</span>
                 <span>＋</span>
               </div>
             </div>
@@ -719,6 +723,7 @@ function App() {
       )}
       {view === "guest-entry" && (
         <main className="login-screen guest-entry-screen">
+          <LanguageSelector />
           <button
             className="icon-button login-back"
             type="button"
@@ -737,16 +742,18 @@ function App() {
           </div>
           <div className="login-hero guest-entry-copy">
             <span className="eyebrow">{t("TU PASAPORTE EMPIEZA ACÁ")}</span>
-            <h1>{t("Entrá como")} <em>{t("invitado")}</em>
+            <h1 className="guest-entry-title">{t("Entrá como")} <em>{t("invitado")}</em>
             </h1>
             <p>{countriesMode ? t("Elegí tu país, creá tu QR y conocé personas de todo el mundo. Sin contraseña.") : t("Decinos cómo te llamás y salí a conocer gente. Sin correo ni contraseña.")}</p>
           </div>
-          <form onSubmit={(event) => void beginAsGuest(event)}>
+          <form noValidate onSubmit={(event) => void beginAsGuest(event)}>
             <label htmlFor="guest-name">{t("Tu nombre")}</label>
             <div className="input-wrap">
               <Users size={20} />
               <input
                 id="guest-name"
+                aria-invalid={guestSubmitted && (guestName.trim().length < 2 || guestName.trim().length > 60)}
+                aria-describedby={guestSubmitted && (guestName.trim().length < 2 || guestName.trim().length > 60) ? "guest-name-error" : undefined}
                 type="text"
                 value={guestName}
                 onChange={(event) => setGuestName(event.target.value)}
@@ -758,15 +765,17 @@ function App() {
                 disabled={guestBusy}
               />
             </div>
-            {countriesMode && <><label htmlFor="guest-country">{t("Tu país o territorio")}</label><select id="guest-country" className="country-select" value={guestCountry} onChange={event=>setGuestCountry(event.target.value)} required disabled={guestBusy}><CountryOptions /></select><label className="country-consent"><input type="checkbox" checked={guestProfileConsent} onChange={event=>setGuestProfileConsent(event.target.checked)} required disabled={guestBusy} />{t("Acepto que mi nombre y país aparezcan en la comunidad y en mi QR. Mi correo permanece privado.")}</label></>}
-            <label htmlFor="guest-email">{t("Tu correo electrónico")}{countriesMode ? t(" (opcional)") : ""}</label>
+            {guestSubmitted && (guestName.trim().length < 2 || guestName.trim().length > 60) && <p id="guest-name-error" className="field-error" role="alert">{t("validation.name")}</p>}
+            {countriesMode && <><label htmlFor="guest-country">{t("Tu país o territorio")}</label><select id="guest-country" aria-invalid={guestSubmitted && !guestCountry} aria-describedby={guestSubmitted && !guestCountry ? "guest-country-error" : undefined} className="country-select" value={guestCountry} onChange={event=>setGuestCountry(event.target.value)} required disabled={guestBusy}><CountryOptions /></select>{guestSubmitted && !guestCountry && <p id="guest-country-error" className="field-error" role="alert">{t("validation.country")}</p>}</>}
+            {countriesMode && <CommunityRoleSelector name="guest-role" value={guestRole} onChange={setGuestRole} disabled={guestBusy} />}
+            <label htmlFor="guest-email">{countriesMode ? t("Tu correo (opcional y privado)") : t("Tu correo electrónico")}</label>
             <div className="input-wrap">
               <Mail size={20} />
-              <input id="guest-email" type="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} placeholder={t("tu@email.com")} autoComplete="email" required={!countriesMode} disabled={guestBusy} />
+              <input id="guest-email" aria-invalid={guestSubmitted && (!countriesMode || !!guestEmail.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())} aria-describedby={guestSubmitted && (!countriesMode || !!guestEmail.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim()) ? "guest-email-error" : undefined} type="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} placeholder={t("tu@email.com")} autoComplete="email" required={!countriesMode} disabled={guestBusy} />
             </div>
-            <p className="guest-entry-note">
-              {countriesMode ? t("El país es declarado por vos; no usamos tu ubicación ni pedimos documentos.") : t("Revisá que el correo esté bien escrito: lo usaremos para compartirte el premio cuando completes el pasaporte. Podés editarlo después desde Mi perfil.")}
-            </p>
+            {guestSubmitted && (!countriesMode || !!guestEmail.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim()) && <p id="guest-email-error" className="field-error" role="alert">{t("validation.email")}</p>}
+            {!countriesMode && <p className="guest-entry-note">{t("Revisá que el correo esté bien escrito: lo usaremos para compartirte el premio cuando completes el pasaporte. Podés editarlo después desde Mi perfil.")}</p>}
+            {countriesMode && <><label className="country-consent"><input id="guest-consent" aria-invalid={guestSubmitted && !guestProfileConsent} aria-describedby={guestSubmitted && !guestProfileConsent ? "guest-consent-error" : undefined} type="checkbox" checked={guestProfileConsent} onChange={event=>setGuestProfileConsent(event.target.checked)} required disabled={guestBusy} />{t("Acepto que mi nombre y país aparezcan en la comunidad y en mi QR. Mi correo permanece privado.")}</label>{guestSubmitted && !guestProfileConsent && <p id="guest-consent-error" className="field-error" role="alert">{t("validation.consent")}</p>}</>}
             {guestError && <p className="auth-error" role="alert">{t(guestError)}</p>}
             <button className="primary-button" type="submit" disabled={guestBusy}>
               {guestBusy ? t("Creando pasaporte…") : t("Empezar a explorar")}
@@ -946,18 +955,19 @@ function App() {
           <h1>{t("Mi perfil")}</h1>
           <p className="page-subtitle">{countriesMode ? t("Tu nombre y país son públicos si aceptaste participar. El correo siempre es privado.") : t("Revisá tus datos. Usaremos tu correo para compartirte un premio cuando completes el pasaporte.")}</p>
           <form className="account-card" aria-label={t("Datos de tu perfil")} onSubmit={(event) => void saveProfile(event)}>
-            <span className="account-avatar"><UserRound size={28} /></span>
+            <div className="account-card-header"><span className="account-avatar"><UserRound size={28} /></span><LanguageSelector /></div>
             <label htmlFor="profile-name">{t("Nombre")}</label><input id="profile-name" className="profile-edit-input" value={profileName} onChange={(event) => setProfileName(event.target.value)} minLength={2} maxLength={60} required disabled={profileBusy} />
+            {countriesMode && <CommunityRoleSelector name="profile-role" value={profileRole} onChange={setProfileRole} disabled={profileBusy} />}
             {countriesMode && <><label htmlFor="profile-country">{t("País o territorio")}</label><select id="profile-country" className="country-select" value={profileCountry} onChange={event=>setProfileCountry(event.target.value)} required disabled={profileBusy}><CountryOptions /></select><label className="country-consent"><input type="checkbox" checked={profileConsent} onChange={event=>setProfileConsent(event.target.checked)} required disabled={profileBusy} />{t("Acepto publicar mi nombre y país en la comunidad y generar mi QR.")}</label></>}
             <label htmlFor="profile-email">{t("Correo electrónico")}{countriesMode ? t(" (opcional)") : ""}</label><input id="profile-email" className="profile-edit-input" type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} maxLength={254} required={!countriesMode} disabled={profileBusy} />
-            <p>{countriesMode ? t("Los cambios de país se aplican a tus próximos encuentros. Los sellos ya registrados por otras personas se conservan.") : t("Podés corregir estos datos en cualquier momento. El correo sirve para enviarte el premio al completar el pasaporte.")}</p>
+            {!countriesMode && <p>{t("Podés corregir estos datos en cualquier momento. El correo sirve para enviarte el premio al completar el pasaporte.")}</p>}
             <button className="primary-button" type="submit" disabled={profileBusy}>{profileBusy ? t("Guardando…") : t("Guardar cambios")}</button>
             {profileMessage && <p role="status">{t(profileMessage)}</p>}
           </form>
-          {countriesMode && guest && <OwnBadge profileId={guest.guest.profileId} name={guest.guest.name} country={guest.guest.countryCode} />}
+          {countriesMode && guest && <OwnBadge profileId={guest.guest.profileId} name={guest.guest.name} country={guest.guest.countryCode} role={guest.guest.communityRole} localDemo={guest.token === "local-demo"} />}
         </main>
       )}
-      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport encounters={encounters} name={guest?.guest.name || session?.name || t("Mi perfil")} profileId={guest?.guest.profileId} country={guest?.guest.countryCode} /></Suspense>}
+      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport encounters={encounters} name={guest?.guest.name || session?.name || t("Mi perfil")} profileId={guest?.guest.profileId} country={guest?.guest.countryCode} role={guest?.guest.communityRole} localDemo={guest?.token === "local-demo"} brand={<Brand />} /></Suspense>}
       {view === "passport" && !countriesMode && (
         <main className="page passport-page">
           <div className="page-center">
@@ -1439,7 +1449,7 @@ function ProfileDialog({
         <div className="sheet-identity">
           <Avatar profile={profile} large />
           <span>
-            <small>{t(roleLabels[profile.role])}</small>
+            <small>{countriesMode && profile.communityRole ? communityRoleLabel(profile.communityRole) : t(roleLabels[profile.role])}</small>
             <h2>{profile.name}</h2>
             <p>{profile.title}</p>
           </span>

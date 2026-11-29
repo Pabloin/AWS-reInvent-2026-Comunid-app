@@ -22,8 +22,13 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
   try{
     const invalid=await call("POST","/guests",null,{name:"Invalid guest",countryCode:"ZZ",profileConsent:true}); assert.equal(invalid.statusCode,400);
     assert.equal((await call("POST","/guests",null,{name:"No consent",countryCode:"AR"})).statusCode,422);
+    assert.equal((await call("POST","/guests",null,{name:"Invalid role",countryCode:"AR",profileConsent:true,communityRole:"admin"})).statusCode,422);
     const create=async(name,country)=>{const response=await call("POST","/guests",null,{name,email:`${name}@example.test`,countryCode:country,profileConsent:true});assert.equal(response.statusCode,201);return data(response);};
     const alice=await create("Alice","AR"),bob=await create("Bob","PY"),carol=await create("Carol","PY");
+    assert.equal(alice.guest.communityRole,"community-member");
+    const roleUpdate=await call("PUT","/guests/me/profile",alice.token,{name:"Alice",countryCode:"AR",profileConsent:true,communityRole:"hero"});
+    assert.equal(data(roleUpdate).guest.communityRole,"hero");
+    const refreshed=await call("GET","/guests/me",alice.token); assert.equal(data(refreshed).guest.communityRole,"hero");
     const profiles=await call("GET","/profiles"); assert.equal(data(profiles).profiles.length,3);assert.ok(data(profiles).profiles.every(profile=>!("faceConsent" in profile)));assert.ok(!profiles.body.includes("@example.test"));assert.ok(!profiles.body.includes("tokenHash"));assert.ok(!profiles.body.includes(alice.token));
     assert.equal((await handler(req("GET","/t/argentina/guests/me",alice.token))).statusCode,401);
     assert.equal((await call("POST","/guests/me/encounters",alice.token,{profileId:alice.guest.profileId})).statusCode,422);

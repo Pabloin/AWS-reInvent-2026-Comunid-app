@@ -80,6 +80,7 @@ function guestPlayerId(guestId) {
   return `guest:${guestId}`;
 }
 
+const communityRoles = new Set(["hero", "community-builder", "user-group-leader", "student-builder", "community-member"]);
 function guestPublic(item) {
   return {
     id: item.guestId,
@@ -88,6 +89,7 @@ function guestPublic(item) {
     contactConsent: item.contactConsent === true,
     eventId: item.eventId,
     ...(item.countryCode ? { countryCode: item.countryCode } : {}),
+    ...(item.communityRole ? { communityRole: item.communityRole } : {}),
     ...(item.profileId ? { profileId: item.profileId, profileConsent: item.profileConsent === true } : {})
   };
 }
@@ -117,6 +119,7 @@ async function createGuest(event) {
     return json(event, 422, { error: "guest_email_invalid" });
   }
   const input = parseBody(event);
+  if (collectsCountries() && input.communityRole != null && !communityRoles.has(input.communityRole)) return json(event, 422, { error: "invalid_community_role" });
   const selectedCountry = countryCode(input.countryCode);
   if (collectsCountries() && selectedCountry && input.profileConsent !== true) return json(event, 422, { error: "public_profile_consent_required" });
   const guestId = randomUUID();
@@ -126,6 +129,7 @@ async function createGuest(event) {
     pk: `GUEST#${guestId}`, sk: "PROFILE", entityType: "GUEST", guestId,
     eventId: currentEventId(), name, ...(email ? { email } : {}), tokenHash, contactConsent: false,
     ...(selectedCountry ? { countryCode: selectedCountry } : {}),
+    ...(collectsCountries() ? { communityRole: input.communityRole || "community-member" } : {}),
     ...(collectsCountries() && selectedCountry ? { profileId: `member-${guestId}`, profileConsent: true } : {}),
     createdAt: new Date().toISOString()
   };
@@ -140,7 +144,7 @@ async function createGuest(event) {
 async function publishGuestProfile(guest) {
   if (!guest.profileConsent || !guest.countryCode || !guest.profileId) return;
   const existing = await persistedProfile(guest.profileId);
-  const profile = { id: guest.profileId, name: guest.name, role: "builder", title: "Participante de re:Invent", city: "", community: "re:Invent", superpower: "", askMeAbout: "", story: "", color: "#A35CFF", consent: true, faceConsent: existing?.faceConsent === true, countryCode: guest.countryCode };
+  const profile = { id: guest.profileId, name: guest.name, role: "builder", communityRole: guest.communityRole || "community-member", title: "Participante de re:Invent", city: "", community: "re:Invent", superpower: "", askMeAbout: "", story: "", color: "#A35CFF", consent: true, faceConsent: existing?.faceConsent === true, countryCode: guest.countryCode };
   await database.send(new PutCommand({ TableName: tableName, Item: { pk: `EVENT#${currentEventId()}`, sk: `PROFILE#${profile.id}`, entityType: "PROFILE", eventId: currentEventId(), ...profile, createdAt: existing?.createdAt || guest.createdAt, updatedAt: new Date().toISOString() } }));
 }
 
@@ -363,6 +367,7 @@ async function guestRoute(event, method, parts) {
   }
   if (method === "PUT" && parts[1] === "me" && parts[2] === "profile" && parts.length === 3) {
     const input = parseBody(event);
+    if (collectsCountries() && input.communityRole != null && !communityRoles.has(input.communityRole)) return json(event, 422, { error: "invalid_community_role" });
     const name = String(input.name || "").trim().replace(/\s+/g, " ");
     const email = String(input.email || "").trim().toLowerCase();
     if (name.length < 2 || name.length > 60 || /[\x00-\x1f\x7f]/.test(name)) return json(event, 422, { error: "guest_name_invalid" });
@@ -370,7 +375,7 @@ async function guestRoute(event, method, parts) {
     const selectedCountry = countryCode(input.countryCode ?? guest.countryCode);
     const publish = collectsCountries() && (input.profileConsent === true || guest.profileConsent === true);
     if (publish && !selectedCountry) return json(event, 422, { error: "country_required" });
-    const fields = { name, email: email || null, updatedAt: new Date().toISOString(), ...(selectedCountry ? { countryCode: selectedCountry } : {}), ...(publish ? { profileConsent: true, profileId: `member-${guest.guestId}` } : {}) };
+    const fields = { name, email: email || null, updatedAt: new Date().toISOString(), ...(selectedCountry ? { countryCode: selectedCountry } : {}), ...(collectsCountries() ? { communityRole: input.communityRole || guest.communityRole || "community-member" } : {}), ...(publish ? { profileConsent: true, profileId: `member-${guest.guestId}` } : {}) };
     const entries = Object.entries(fields);
     const result = await database.send(new UpdateCommand({ TableName: tableName, Key: { pk: guest.pk, sk: guest.sk },
       UpdateExpression: "SET " + entries.map(([key], i) => `#f${i} = :v${i}`).join(", "),

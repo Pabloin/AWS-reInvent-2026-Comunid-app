@@ -38,7 +38,7 @@ export function useLanguage() {
   const current = useSyncExternalStore(subscribe, () => language, () => language);
   return { language: current, setLanguage, t,
     copy: { community: t("ui.community"), adventure: t("ui.adventure"), intro: t("ui.intro"), start: t("ui.start"), discover: t("ui.discover"), scan: t("ui.scan"), passport: t("ui.passport"), language: t("ui.language") },
-    text: { chooseCountry: t("badge.chooseCountry"), badgeMissing: t("badge.badgeMissing"), myQr: t("badge.myQr"), myBadge: t("badge.myBadge"), showQr: t("badge.showQr") },
+    text: { chooseCountry: t("badge.chooseCountry"), badgeMissing: t("badge.badgeMissing"), myQr: t("badge.myQr"), myBadge: t("badge.myBadge"), showQr: t("badge.showQr"), localQrPreview: t("badge.localQrPreview") },
   };
 }
 if (typeof document !== "undefined") updateDocumentLanguage();
