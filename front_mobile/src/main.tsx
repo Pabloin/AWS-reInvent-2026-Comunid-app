@@ -785,10 +785,10 @@ function App() {
             </span>
           </div>
           <div className="login-hero guest-entry-copy">
-            <span className="eyebrow">{t("TU PASAPORTE EMPIEZA ACÁ")}</span>
-            <h1 className="guest-entry-title">{t("Entrá como")} <em>{t("invitado")}</em>
+            <span className="eyebrow">{countriesMode ? t("guest.eventPassport").toUpperCase() : t("TU PASAPORTE EMPIEZA ACÁ")}</span>
+            <h1 className="guest-entry-title">{countriesMode ? <>{t("guest.createPassport")} <em>{t("guest.passport")}</em></> : <>{t("Entrá como")} <em>{t("invitado")}</em></>}
             </h1>
-            <p>{countriesMode ? t("Elegí tu país, creá tu QR y conocé personas de todo el mundo. Sin contraseña.") : t("Decinos cómo te llamás y salí a conocer gente. Sin correo ni contraseña.")}</p>
+            {!countriesMode && <p>{t("Decinos cómo te llamás y salí a conocer gente. Sin correo ni contraseña.")}</p>}
           </div>
           <form noValidate onSubmit={(event) => void beginAsGuest(event)}>
             <label htmlFor="guest-name">{t("Tu nombre")}</label>
@@ -940,7 +940,7 @@ function App() {
           )}
         </header>
       )}
-      {countriesMode && guest && <ParticipantMessages key={guest.guest.id} guest={guest} apiBaseUrl={apiBaseUrl} online={online} onlineProfiles={onlineProfiles} profiles={participantRows} contact={messageContact} onContact={setMessageContact} />}
+      {countriesMode && guest && <ParticipantMessages hideButton={view === "profile"} key={guest.guest.id} guest={guest} apiBaseUrl={apiBaseUrl} online={online} onlineProfiles={onlineProfiles} profiles={participantRows} contact={messageContact} onContact={setMessageContact} />}
       {view === "discover" && (
         <main className="page discover-page">
           <span className="eyebrow">{guest && !session ? t("HOLA, {name}", { name: guest.guest.name.toUpperCase() }) : eventName.toUpperCase()}</span>

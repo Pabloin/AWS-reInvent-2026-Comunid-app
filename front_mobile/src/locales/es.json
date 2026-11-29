@@ -1,4 +1,7 @@
 {
+  "guest.eventPassport": "Pasaporte re:Invent 2026",
+  "guest.createPassport": "Creá tu",
+  "guest.passport": "pasaporte",
   "profile.titleStart": "Conectá",
   "profile.titleEnd": "conmigo",
   "stats.target": "Meta",

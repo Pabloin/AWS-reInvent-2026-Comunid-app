@@ -7,7 +7,7 @@ import type { GuestSession } from "./guest";
 import type { BuilderProfile } from "./domain";
 
 type Message = { id:string; senderId:string; senderName:string; recipientId:string; recipientName:string; text:string; sentAt:string; readAt?:string };
-export function ParticipantMessages({guest, apiBaseUrl, online, onlineProfiles, profiles, contact, onContact}: {guest:GuestSession; apiBaseUrl:string; online:boolean; onlineProfiles:string[]; profiles:BuilderProfile[]; contact:Pick<BuilderProfile,"id"|"name">|null; onContact:(contact:Pick<BuilderProfile,"id"|"name">|null)=>void}) {
+export function ParticipantMessages({guest, apiBaseUrl, online, onlineProfiles, profiles, contact, onContact, hideButton=false}: {guest:GuestSession; apiBaseUrl:string; online:boolean; hideButton?:boolean; onlineProfiles:string[]; profiles:BuilderProfile[]; contact:Pick<BuilderProfile,"id"|"name">|null; onContact:(contact:Pick<BuilderProfile,"id"|"name">|null)=>void}) {
   const { language } = useLanguage();
   const [messages,setMessages]=useState<Message[]>([]);
   const [open,setOpen]=useState(false);
@@ -61,7 +61,7 @@ export function ParticipantMessages({guest, apiBaseUrl, online, onlineProfiles, 
   const unreadCount=messages.filter(item=>item.recipientId===mine && !item.readAt).length;
   const threads=[...new Map(messages.map(item=>{const other=item.senderId===mine?{id:item.recipientId,name:item.recipientName}:{id:item.senderId,name:item.senderName};return [other.id,other] as const;})).values()];
   return <>
-    <button className="messages-inbox-button" type="button" onClick={()=>setOpen(true)}><MessageCircle size={18}/>{t("messages.inbox")}{unreadCount>0 && <span className="unread-count" aria-label={t("messages.unread",{count:unreadCount})}>{unreadCount}</span>}</button>
+    {!hideButton && <button className="messages-inbox-button" type="button" onClick={()=>setOpen(true)}><MessageCircle size={18}/>{t("messages.inbox")}{unreadCount>0 && <span className="unread-count" aria-label={t("messages.unread",{count:unreadCount})}>{unreadCount}</span>}</button>}
     {notice && <aside className="message-notice" role="status"><button type="button" onClick={()=>{onContact({id:notice.senderId,name:notice.senderName});setNotice(null);setOpen(true);}}><strong>{notice.senderName}</strong>{identity(notice.senderId)}<span>{notice.text}</span></button><button type="button" aria-label={t("Cerrar")} onClick={()=>{dismissed.current.add(notice.id);setNotice(null);}}><X size={18}/></button></aside>}
     {open && <div className="messages-overlay"><section className="messages-panel" role="dialog" aria-modal="true" aria-label={t("messages.inbox")}><header><div><strong>{contact?.name || t("messages.inbox")}</strong>{contact && onlineProfiles.includes(contact.id) && <span className="message-online">● {t("En línea")}</span>}{contact && identity(contact.id)}</div>{unreadCount>0 && <span className="unread-count">{unreadCount}</span>}{contact && <button type="button" onClick={()=>onContact(null)}>{t("messages.inbox")}</button>}<button type="button" aria-label={t("Cerrar")} autoFocus onClick={()=>{setOpen(false);onContact(null);}}><X size={20}/></button></header>
       {!apiBaseUrl && <p>{t("messages.local")}</p>}

@@ -152,3 +152,6 @@
 .own-badge .badge-portrait-editable{overflow:visible;border:0;background:none;box-shadow:none}.badge-portrait-editable .profile-photo-avatar{width:78px;height:78px;min-width:78px;aspect-ratio:1;border-radius:50%;box-sizing:border-box}.badge-portrait-editable .profile-photo-camera{background:#c8ff3d;color:#202132}.own-badge:has(.photo-sheet-backdrop){overflow:visible}.badge-portrait-editable .profile-photo-editor{font-size:initial;font-weight:normal}
 .scan-page-heading{text-align:left}.scan-page-heading h1{margin-bottom:8px}.scan-page-heading .page-subtitle{margin:4px 0 20px}
 .account-page>h1{color:inherit}
+.intro-screen .intro-event{margin-top:28px}.intro-screen .intro-art{height:clamp(300px,44svh,400px)}
+.guest-entry-screen .login-hero.guest-entry-copy{margin-bottom:44px}
+.world-map-card .world-map-heading{display:flex;justify-content:flex-end;position:absolute;top:12px;right:12px;z-index:3;min-height:0;margin:0}.world-map-card .world-map-heading button{background:#282036e8;backdrop-filter:blur(6px)}.world-map-card .world-map-scroll{max-height:380px;margin-top:0}.world-map-card .world-map-scroll.map-fit{max-height:none;overflow:hidden}.world-map-card .world-map-scroll.map-fit svg{display:block;margin:0 auto;width:100%;height:auto}
