@@ -63,3 +63,21 @@ resource "aws_iam_role_policy" "infra" {
     ]
   })
 }
+
+resource "aws_iam_role_policy" "infra_cognito_read" {
+  name = "read-cognito-for-terraform"
+  role = aws_iam_role.infra.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "cognito-idp:DescribeUserPool",
+        "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:GetUserPoolMfaConfig",
+        "cognito-idp:ListTagsForResource"
+      ]
+      Resource = "arn:aws:cognito-idp:${split(":", var.lambda_arn)[3]}:${split(":", var.lambda_arn)[4]}:userpool/*"
+    }]
+  })
+}
