@@ -12,7 +12,7 @@ Environment variables:
   AWS_REGION        Optional AWS region. Defaults to us-east-1.
   AWS_ACCOUNT_ID    Optional AWS account id. Auto-detected if omitted.
   GITHUB_OWNER      GitHub owner. Defaults to Pabloin.
-  GITHUB_REPO       GitHub repository. Defaults to xAWS-Nerdearla-2026.
+  GITHUB_REPO       GitHub repository. Defaults to AWS-reInvent-2026-Comunid-app.
 
 The temporary role has AdministratorAccess. It only trusts this GitHub
 repository and must be deleted after Terraform creates the permanent roles.
@@ -33,7 +33,7 @@ fi
 
 aws_region="${AWS_REGION:-us-east-1}"
 github_owner="${GITHUB_OWNER:-Pabloin}"
-github_repo="${GITHUB_REPO:-xAWS-Nerdearla-2026}"
+github_repo="${GITHUB_REPO:-AWS-reInvent-2026-Comunid-app}"
 role_name="comunid-github-infra-bootstrap-role"
 oidc_host="token.actions.githubusercontent.com"
 oidc_url="https://${oidc_host}"
