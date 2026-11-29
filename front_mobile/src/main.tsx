@@ -14,7 +14,6 @@ import {
   ChevronRight,
   Compass,
   Gift,
-  ImagePlus,
   LockKeyhole,
   LogOut,
   Mail,
@@ -906,7 +905,7 @@ function App() {
         <header
           className={`topbar ${view === "success" ? "topbar-light" : ""}`}
         >
-          {view === "scan" || view === "selfie" ? (
+          {view === "selfie" ? (
             <button
               className="icon-button"
               type="button"
@@ -945,12 +944,11 @@ function App() {
       {view === "discover" && (
         <main className="page discover-page">
           <span className="eyebrow">{guest && !session ? t("HOLA, {name}", { name: guest.guest.name.toUpperCase() }) : eventName.toUpperCase()}</span>
-          <h1>{t("Explorá")} <em>{t("el evento")}</em>
-          </h1>
+          <h1>{countriesMode ? <>{t("Descubrí")} <em>{t("el evento")}</em><br /><em className="discover-live-title">{t("discover.live")}</em></> : <>{t("Explorá")} <em>{t("el evento")}</em></>}</h1>
           <p className="page-subtitle">
             {countriesMode ? t("Conocé personas de todo el mundo. Cada encuentro suma un país a tu pasaporte.") : t("Conocé a los Heroes de la comunidad y mirá quiénes comparten su ubicación en vivo.")}
           </p>
-          {countriesMode ? <section className="country-discover"><h2>{t("Personas de la comunidad")}</h2><p className="page-subtitle">{t("Conocé a quienes participan del evento.")}</p><div className="featured-hero-list">{participantRows.filter(profile=>profile.countryCode).map(profile=>{const own=profile.id===guest?.guest.profileId;const Row=own?"div":"button";return <Row className="featured-hero-card" key={profile.id} type={own?undefined:"button"} onClick={own?undefined:()=>setMessageContact(profile)}><Avatar profile={profile} /><span><strong>{profile.name}</strong><small className="participant-role"><CommunityRoleIcon role={profile.communityRole}/>{communityRoleLabel(profile.communityRole)}</small><small>{countryName(profile.countryCode)}</small>{onlineProfiles.includes(profile.id) && <small className="participant-online">● {t("En línea")}</small>}</span>{!own && <b>{t("messages.send")} <ChevronRight size={16} /></b>}</Row>;})}</div>{!participantRows.some(profile=>profile.countryCode)&&<p className="country-empty">{t("Todavía no hay otras personas publicadas. Compartí el enlace de re:Invent para invitar a tu próximo encuentro.")}</p>}<section className="participant-presence"><div>{guest ? <ProfilePhoto compact guest={guest} apiBaseUrl={apiBaseUrl} onSave={updated=>{saveGuestSession(updated);setGuest(updated);}}/> : <Users size={20} />}<strong>{t("Comunidad en línea")}</strong><span>{onlineProfiles.length}</span></div><p>{t("Mostrá que estás disponible para conectar. No compartimos tu ubicación.")}</p><button type="button" className="presence-button" onClick={()=>void toggleOnline()} disabled={!guest || onlineBusy} aria-pressed={online}>{online ? t("Salir de línea") : t("Ponerme en línea")}</button>{!apiBaseUrl && <small>{t("Estado de prueba local, visible solo en este navegador.")}</small>}{onlineError && <p role="alert">{onlineError}</p>}</section></section> : <><section className="featured-heroes" aria-label={t("Heroes destacados")}>
+          {countriesMode ? <section className="country-discover"><h2>{t("Personas de la comunidad")}</h2><p className="page-subtitle">{t("Conocé a quienes participan del evento.")}</p><div className="featured-hero-list">{participantRows.filter(profile=>profile.countryCode).map(profile=>{const own=profile.id===guest?.guest.profileId;const Row=own?"div":"button";return <Row className="featured-hero-card" key={profile.id} type={own?undefined:"button"} onClick={own?undefined:()=>setMessageContact(profile)}><Avatar profile={profile} /><span><strong>{profile.name}</strong><small className="participant-role"><CommunityRoleIcon role={profile.communityRole}/>{communityRoleLabel(profile.communityRole)}</small><small>{countryName(profile.countryCode)}</small>{onlineProfiles.includes(profile.id) && <small className="participant-online">● {t("En línea")}</small>}</span>{!own && <b>{t("messages.send")} <ChevronRight size={16} /></b>}</Row>;})}</div>{!participantRows.some(profile=>profile.countryCode)&&<p className="country-empty">{t("Todavía no hay otras personas publicadas. Compartí el enlace de re:Invent para invitar a tu próximo encuentro.")}</p>}<section className="participant-presence"><div>{guest ? <ProfilePhoto compact guest={guest} apiBaseUrl={apiBaseUrl} onSave={updated=>{saveGuestSession(updated);setGuest(updated);}}/> : <Users size={20} />}<strong>{t("Comunidad en línea")}</strong><span>{onlineProfiles.length}</span></div><p>{t("Mostrá que estás disponible para conectar. No compartimos tu ubicación.")}</p><button type="button" className="presence-button" onClick={()=>void toggleOnline()} disabled={!guest || onlineBusy} aria-pressed={online}>{online ? t("Salir de línea") : t("Ponerme en línea")}</button>{onlineError && <p role="alert">{onlineError}</p>}</section></section> : <><section className="featured-heroes" aria-label={t("Heroes destacados")}>
             <h2>{t("Conocé a los Heroes")}</h2>
             <p>{tenantId && !profiles.some((profile) => profile.role === "hero") ? t("Todavía no hay Heroes publicados en esta comunidad.") : t("Elegí a uno para ver su perfil.")}</p>
             <div className="featured-hero-list">
@@ -997,10 +995,8 @@ function App() {
       )}
       {view === "profile" && (
         <main className="page account-page">
-          {!countriesMode && <span className="eyebrow">{t("MI CUENTA")}</span>}
-          <h1>{t("Mi perfil")}</h1>
-          <p className="page-subtitle">{countriesMode ? t("Dejá que la comunidad te encuentre") : t("Revisá tus datos. Usaremos tu correo para compartirte un premio cuando completes el pasaporte.")}</p>
-          {countriesMode && guest && <OwnBadge profileId={guest.guest.profileId} name={guest.guest.name} country={guest.guest.countryCode} role={guest.guest.communityRole} photo={guestPhotoUrl(guest,apiBaseUrl)} localDemo={guest.token === "local-demo"} />}
+          {countriesMode ? <><span className="eyebrow">{t("Mi perfil").toUpperCase()}</span><h1>{t("profile.titleStart")} <em>{t("profile.titleEnd")}</em></h1></> : <><span className="eyebrow">{t("MI CUENTA")}</span><h1>{t("Mi perfil")}</h1><p className="page-subtitle">{t("Revisá tus datos. Usaremos tu correo para compartirte un premio cuando completes el pasaporte.")}</p></>}
+          {countriesMode && guest && <OwnBadge profileId={guest.guest.profileId} name={guest.guest.name} country={guest.guest.countryCode} role={guest.guest.communityRole} photo={guestPhotoUrl(guest,apiBaseUrl)} photoEditor={!guestPhotoUrl(guest,apiBaseUrl) ? <ProfilePhoto compact guest={guest} apiBaseUrl={apiBaseUrl} onSave={updated=>{saveGuestSession(updated);setGuest(updated);}}/> : undefined} localDemo={guest.token === "local-demo"} />}
           <form className="account-card" aria-label={t("Datos de tu perfil")} onSubmit={(event) => void saveProfile(event)}>
             <div className="account-card-header">{countriesMode && guest ? <ProfilePhoto guest={guest} apiBaseUrl={apiBaseUrl} onSave={updated=>{saveGuestSession(updated);setGuest(updated);}}/> : <span className="account-avatar"><UserRound size={28} /></span>}<LanguageSelector /></div>
             <label htmlFor="profile-name">{t("Nombre")}</label><input id="profile-name" className="profile-edit-input" value={profileName} onChange={(event) => setProfileName(event.target.value)} minLength={2} maxLength={60} required disabled={profileBusy} />
@@ -1013,7 +1009,7 @@ function App() {
           </form>
         </main>
       )}
-      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport encounters={encounters} profiles={profiles} name={guest?.guest.name || session?.name || t("Mi perfil")} brand={<Brand />} /></Suspense>}
+      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport online={online} encounters={encounters} profiles={profiles} country={guest?.guest.countryCode} role={guest?.guest.communityRole} name={guest?.guest.name || session?.name || t("Mi perfil")} brand={<Brand />} /></Suspense>}
       {view === "passport" && !countriesMode && (
         <main className="page passport-page">
           <div className="page-center">
@@ -1168,10 +1164,10 @@ function App() {
       )}
       {view === "scan" && (
         <main className="page camera-page">
-          <div className="page-center">
+          <div className={countriesMode ? "scan-page-heading" : "page-center"}>
             <h1>{t("Escanear")} <em>{t("badge")}</em>
             </h1>
-            <p>{t("Apuntá al QR de la persona que conociste")}</p>
+            <p className="page-subtitle">{t("Apuntá al QR de la persona que conociste")}</p>
           </div>
           <Steps stage={1} />
           <div className={`camera-stage ${cameraOpen ? "camera-active" : ""}`}>
@@ -1195,20 +1191,7 @@ function App() {
             {t(message) || t("Escaneá el QR del badge para continuar")}
           </p>
           <div className="camera-controls">
-            {!apiBaseUrl ? (
-              <button
-                className="round-button"
-                type="button"
-                onClick={() =>
-                  document
-                    .getElementById("demo-badges")
-                    ?.scrollIntoView({ behavior: "smooth" })
-                }
-                aria-label={t("Ver badges de prueba")}
-              >
-                <ImagePlus size={23} />
-              </button>
-            ) : <span />}
+            <span />
             <button
               className="shutter"
               type="button"
@@ -1219,23 +1202,7 @@ function App() {
             </button>
             <span className="camera-tip">{t("Después, sacate")}<br />{t("una foto para")}<br />{t("sumar el encuentro")}</span>
           </div>
-          {!apiBaseUrl && <div className="demo-badges" id="demo-badges">
-            <small>{t("BADGES DE PRUEBA")}</small>
-            {profiles.map((profile) => (
-              <button
-                key={profile.id}
-                type="button"
-                onClick={() => badgeFound(`comunid:builder:${profile.id}`)}
-              >
-                <Avatar profile={profile} />
-                <span>
-                  {profile.name}
-                  <small>{t(roleLabels[profile.role])}</small>
-                </span>
-                <QrCode size={18} />
-              </button>
-            ))}
-          </div>}
+
         </main>
       )}
       {view === "selfie" && (
