@@ -82,7 +82,7 @@ def review(plan):
             passport_dns = (address.startswith('module.comunid.module.passport_email.cloudflare_dns_record.') and ((name == '_amazonses.comunid.app' and after.get('type') == 'TXT') or (name.endswith('._domainkey.comunid.app') and after.get('type') == 'CNAME')))
             if not pending_portal_validation and not pending_dkim and not passport_dns and name not in ['tenants.comunid.app', '*.comunid.app'] and not name.endswith('._domainkey.tenants.comunid.app') and not (name.startswith('_') and name.endswith('.tenants.comunid.app')):
                 raise ValueError(f'Refusing a DNS record outside the new tenant domains: {name}')
-        if kind in ['aws_ses_domain_identity', 'aws_ses_domain_dkim'] and after.get('domain') != 'comunid.app':
+        if kind in ['aws_ses_domain_identity', 'aws_ses_domain_dkim', 'aws_ses_domain_identity_verification'] and after.get('domain') != 'comunid.app':
             raise ValueError('Passport email identity must use comunid.app')
         field = {'aws_s3_bucket': 'bucket', 'aws_lambda_function': 'function_name', 'aws_dynamodb_table': 'name', 'aws_iam_role': 'name', 'aws_secretsmanager_secret': 'name', 'aws_cognito_user_pool': 'name', 'aws_cognito_user_pool_client': 'name', 'aws_rekognition_collection': 'collection_id', 'aws_apigatewayv2_api': 'name', 'aws_cloudfront_function': 'name'}.get(kind)
         if field and not str(after.get(field, '')).startswith('comunid-tenants-'):

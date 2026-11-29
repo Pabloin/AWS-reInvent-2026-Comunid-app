@@ -29,7 +29,15 @@ resource "cloudflare_dns_record" "dkim" {
   ttl     = 300
   proxied = false
 }
-output "sender" { value = var.enabled ? "noreply@${var.domain}" : "" }
+resource "aws_ses_domain_identity_verification" "passport" {
+  count      = var.enabled ? 1 : 0
+  domain     = aws_ses_domain_identity.passport[0].domain
+  depends_on = [cloudflare_dns_record.verification, cloudflare_dns_record.dkim]
+}
+output "sender" {
+  value      = var.enabled ? "noreply@${var.domain}" : ""
+  depends_on = [aws_ses_domain_identity_verification.passport]
+}
 output "identity_arn" { value = var.enabled ? "arn:aws:ses:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:identity/${var.domain}" : "" }
 
 terraform {
