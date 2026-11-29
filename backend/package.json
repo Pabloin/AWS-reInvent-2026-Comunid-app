@@ -11,6 +11,7 @@
     "@aws-sdk/client-dynamodb": "^3.658.1",
     "@aws-sdk/client-rekognition": "^3.1138.0",
     "@aws-sdk/client-secrets-manager": "^3.1138.0",
+    "@aws-sdk/client-sesv2": "^3.1179.0",
     "@aws-sdk/lib-dynamodb": "^3.658.1",
     "qrcode": "^1.5.4"
   },

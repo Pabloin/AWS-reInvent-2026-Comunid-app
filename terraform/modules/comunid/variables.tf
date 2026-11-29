@@ -38,3 +38,11 @@ variable "enable_cicd" {
   default     = true
   description = "Create the legacy GitHub IAM roles. The isolated tenants workflow uses its own restricted role."
 }
+variable "enable_email_passports" {
+  type    = bool
+  default = false
+}
+variable "activate_email_passports" {
+  type    = bool
+  default = false
+}

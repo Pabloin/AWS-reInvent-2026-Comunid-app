@@ -1,5 +1,6 @@
 import copy
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -9,6 +10,33 @@ spec.loader.exec_module(module)
 
 
 class PlanReviewTests(unittest.TestCase):
+    def test_passport_email_environment_is_narrowly_scoped(self):
+        p = self.plan()
+        r = p['resource_changes'][0]
+        r['address'] = 'module.comunid.module.api.aws_lambda_function.api'
+        before = {'id': 'comunid-tenants-production-api', 'function_name': 'comunid-tenants-production-api', 'role': 'unchanged', 'environment': [{'variables': {'TABLE_NAME': 'same-table'}}]}
+        after = {**before, 'environment': [{'variables': {'TABLE_NAME': 'same-table', 'PASSPORT_EMAIL_SENDER': 'noreply@tenants.comunid.app'}}]}
+        r['change'] = {'actions': ['update'], 'before': before, 'after': after}
+        module.review(p)
+        for name, value in [('TABLE_NAME', 'other-table'), ('PASSPORT_EMAIL_SENDER', 'other@example.com')]:
+            modified = copy.deepcopy(p)
+            modified['resource_changes'][0]['change']['after']['environment'][0]['variables'][name] = value
+            with self.assertRaises(ValueError): module.review(modified)
+
+    def test_passport_email_permission_cannot_expand_other_permissions(self):
+        p = self.plan('aws_iam_role_policy')
+        r = p['resource_changes'][0]
+        r['address'] = 'module.comunid.module.api.aws_iam_role_policy.lambda'
+        existing = {'Version': '2012-10-17', 'Statement': [{'Effect': 'Allow', 'Action': ['logs:PutLogEvents'], 'Resource': 'same'}]}
+        ses = {'Effect': 'Allow', 'Action': ['ses:SendEmail'], 'Resource': 'arn:aws:ses:us-east-2:442809140287:identity/tenants.comunid.app', 'Condition': {'StringEquals': {'ses:FromAddress': 'noreply@tenants.comunid.app'}}}
+        before = {'id': 'unchanged', 'role': 'comunid-tenants-production-api-role', 'policy': json.dumps(existing)}
+        after = {**before, 'policy': json.dumps({**existing, 'Statement': existing['Statement'] + [ses]})}
+        r['change'] = {'actions': ['update'], 'before': before, 'after': after}
+        module.review(p)
+        ses['Resource'] = '*'
+        r['change']['after']['policy'] = json.dumps({**existing, 'Statement': existing['Statement'] + [ses]})
+        with self.assertRaises(ValueError): module.review(p)
+
     def plan(self, kind='aws_lambda_function', after=None):
         return {'variables': {'aws_region': {'value': 'us-east-2'}}, 'resource_changes': [{'address': 'module.comunid.module.api.example', 'type': kind, 'mode': 'managed', 'change': {'actions': ['create'], 'after': after or {'function_name': 'comunid-tenants-production-api'}}}]}
 

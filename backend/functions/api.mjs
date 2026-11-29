@@ -1,9 +1,11 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, DeleteCommand, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, DeleteCommand, GetCommand, PutCommand, QueryCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { AssociateFacesCommand, CreateCollectionCommand, CreateUserCommand, DeleteFacesCommand, DetectFacesCommand, DisassociateFacesCommand, IndexFacesCommand, RekognitionClient, SearchUsersByImageCommand } from "@aws-sdk/client-rekognition";
 import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 import QRCode from "qrcode";
+import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import { passportEmail } from "./passport-email.mjs";
 import { tenantContext, tenant, scopedDatabase, validTenantId } from "./tenancy.mjs";
 import { demoProfiles } from "./demo-profiles.mjs";
 import { encounterKeys, normalizeProfile, publicProfileUrl } from "./domain.mjs";
@@ -32,6 +34,26 @@ function profileUrl(profileId) {
 }
 const rekognition = new RekognitionClient({});
 const secrets = new SecretsManagerClient({});
+const emailService = new SESv2Client({});
+function emailPassport() {
+  const sender = process.env.PASSPORT_EMAIL_SENDER || "";
+  return passportEmail({ database, tableName, eventId: currentEventId(), appUrl: currentAppUrl(), enabled: Boolean(sender), publish: publishGuestProfile, publicGuest: guestPublic,
+    lookupLegacyGuest: async email => {
+      // Migration is private and runs only after email ownership has been verified.
+      const prefix = `TENANT#${tenant().id}#GUEST#`;
+      const matches=[];let key;
+      do {
+        const result=await rawDatabase.send(new ScanCommand({TableName:tableName,FilterExpression:"begins_with(pk, :prefix) AND email = :email AND eventId = :event",ExpressionAttributeValues:{":prefix":prefix,":email":email,":event":currentEventId()},ProjectionExpression:"guestId,createdAt",ExclusiveStartKey:key}));
+        matches.push(...(result.Items || []));key=result.LastEvaluatedKey;
+      } while(key);
+      return matches.sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)))[0]?.guestId;
+    },
+    sendLink: async (email, url, language) => {
+      const copy = ({ es: ["Tu pasaporte Comunid", "Abrí este enlace para verificar tu correo y recuperar tu pasaporte. El enlace vence en 15 minutos."], pt: ["Seu passaporte Comunid", "Abra este link para verificar seu e-mail e recuperar seu passaporte. O link expira em 15 minutos."] })[language] || ["Your Comunid passport", "Open this link to verify your email and recover your passport. The link expires in 15 minutes."];
+      await emailService.send(new SendEmailCommand({ FromEmailAddress: sender, Destination: { ToAddresses: [email] }, Content: { Simple: { Subject: { Data: copy[0], Charset: "UTF-8" }, Body: { Text: { Data: `${copy[1]}\n\n${url}`, Charset: "UTF-8" } } } } }));
+    }
+  });
+}
 let cachedAdminToken = "";
 let adminTokenExpiresAt = 0;
 
@@ -86,6 +108,7 @@ function guestPublic(item) {
     id: item.guestId,
     name: item.name,
     email: item.email || null,
+    emailVerified: item.emailVerified === true,
     contactConsent: item.contactConsent === true,
     eventId: item.eventId,
     ...(item.countryCode ? { countryCode: item.countryCode } : {}),
@@ -123,6 +146,11 @@ async function createGuest(event) {
   if (collectsCountries() && input.communityRole != null && !communityRoles.has(input.communityRole)) return json(event, 422, { error: "invalid_community_role" });
   const selectedCountry = countryCode(input.countryCode);
   if (collectsCountries() && selectedCountry && input.profileConsent !== true) return json(event, 422, { error: "public_profile_consent_required" });
+  if (collectsCountries() && email && process.env.PASSPORT_EMAIL_SENDER) {
+    if (!selectedCountry) return json(event, 422, { error: "country_required" });
+    const result = await emailPassport().request({ ...input, name, email, countryCode: selectedCountry });
+    return json(event, result.status, result.body);
+  }
   const guestId = randomUUID();
   const secret = randomBytes(32).toString("base64url");
   const tokenHash = createHash("sha256").update(secret).digest("hex");
@@ -360,6 +388,10 @@ async function guestEncounters(guestId) {
 }
 
 async function guestRoute(event, method, parts) {
+  if (collectsCountries() && method === "POST" && parts[1] === "email" && parts[2] === "complete" && parts.length === 3) {
+    const result = await emailPassport().complete(parseBody(event).token);
+    return json(event, result.status, result.body);
+  }
   if (method === "POST" && parts.length === 1) return createGuest(event);
   if (collectsCountries() && method === "GET" && parts[1] === "live" && parts.length === 2) {
     const people = await queryAll({ TableName: tableName, KeyConditionExpression: "pk = :pk AND begins_with(sk, :prefix)", ExpressionAttributeValues: { ":pk": `EVENT#${currentEventId()}`, ":prefix": "PRESENCE#" } });
@@ -438,7 +470,12 @@ async function guestRoute(event, method, parts) {
     const selectedCountry = countryCode(input.countryCode ?? guest.countryCode);
     const publish = collectsCountries() && (input.profileConsent === true || guest.profileConsent === true);
     if (publish && !selectedCountry) return json(event, 422, { error: "country_required" });
-    const fields = { name, email: email || null, updatedAt: new Date().toISOString(), ...(selectedCountry ? { countryCode: selectedCountry } : {}), ...(collectsCountries() ? { communityRole: input.communityRole || guest.communityRole || "community-member" } : {}), ...(publish ? { profileConsent: true, profileId: `member-${guest.guestId}` } : {}) };
+    if (collectsCountries() && process.env.PASSPORT_EMAIL_SENDER && email && (guest.emailVerified !== true || email !== guest.email)) {
+      if (!selectedCountry || !publish) return json(event, 422, { error: "public_profile_consent_required" });
+      const result = await emailPassport().request({ ...input, name, email, countryCode: selectedCountry }, guest);
+      return json(event, result.status, result.body);
+    }
+    const fields = { name, email: email || null, updatedAt: new Date().toISOString(), ...(collectsCountries() && !email ? { emailVerified: false } : {}), ...(selectedCountry ? { countryCode: selectedCountry } : {}), ...(collectsCountries() ? { communityRole: input.communityRole || guest.communityRole || "community-member" } : {}), ...(publish ? { profileConsent: true, profileId: `member-${guest.guestId}` } : {}) };
     const entries = Object.entries(fields);
     const result = await database.send(new UpdateCommand({ TableName: tableName, Key: { pk: guest.pk, sk: guest.sk },
       UpdateExpression: "SET " + entries.map(([key], i) => `#f${i} = :v${i}`).join(", "),
@@ -446,6 +483,7 @@ async function guestRoute(event, method, parts) {
       ExpressionAttributeValues: Object.fromEntries(entries.map(([, value], i) => [`:v${i}`, value])),
       ConditionExpression: "attribute_exists(pk) AND attribute_exists(sk)", ReturnValues: "ALL_NEW" }));
     if (result.Attributes.profileId) await publishGuestProfile(result.Attributes);
+    if (collectsCountries() && !email && guest.emailVerified && guest.email) await emailPassport().unlink(guest.email,guest.guestId);
     return json(event, 200, { guest: guestPublic(result.Attributes) });
   }
   if (parts[1] === "me" && parts[2] === "encounters" && parts.length === 3) {
@@ -481,6 +519,7 @@ async function guestRoute(event, method, parts) {
     }
   }
   if (parts[1] === "me" && parts[2] === "contact" && parts.length === 3) {
+    if (collectsCountries()) return json(event, 404, { error: "not_found" });
     if (method === "PUT") {
       const input = parseBody(event);
       const email = String(input?.email || "").trim().toLowerCase();

@@ -50,6 +50,8 @@ jobs:
       TF_VAR_github_repo_id: ${{ github.repository_id }}
       TF_VAR_cloudflare_zone_id: ${{ secrets.COMUNID_CLOUDFLARE_ZONE_ID }}
       TF_VAR_aws_region: us-east-2
+      TF_VAR_enable_email_passports: ${{ vars.COMUNID_PASSPORT_EMAIL_ENABLED || 'false' }}
+      TF_VAR_activate_email_passports: ${{ vars.COMUNID_PASSPORT_EMAIL_ACTIVE || 'false' }}
     steps:
       - name: Validate pinned source
         run: |

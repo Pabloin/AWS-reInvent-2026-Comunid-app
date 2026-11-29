@@ -41,6 +41,7 @@ import {
 } from "./auth";
 import {
   createGuest,
+  completeEmailPassport,
   listGuestEncounters,
   readGuestSession,
   recordGuestEncounter,
@@ -180,6 +181,9 @@ function App() {
   const [guestBusy, setGuestBusy] = useState(false);
   const [guestSubmitted, setGuestSubmitted] = useState(false);
   const [guestError, setGuestError] = useState("");
+  const [guestEmailSent,setGuestEmailSent]=useState("");
+  const [profileEmailSent,setProfileEmailSent]=useState("");
+  const recoveryRequest=useRef<Promise<GuestSession>|null>(null);
   const [contactEmail, setContactEmail] = useState("");
   const [contactConsent, setContactConsent] = useState(false);
   const [contactBusy, setContactBusy] = useState(false);
@@ -461,7 +465,8 @@ function App() {
     setGuestBusy(true);
     try {
       if (authEnabled && !apiBaseUrl) throw new Error(t("La API no está configurada."));
-      const created = await createGuest(guestName, guestEmail, apiBaseUrl, countriesMode ? { countryCode: guestCountry, profileConsent: guestProfileConsent, communityRole: guestRole } : {});
+      const created = await createGuest(guestName, guestEmail, apiBaseUrl, countriesMode ? { countryCode: guestCountry, profileConsent: guestProfileConsent, communityRole: guestRole, language } : {});
+      if ("emailSent" in created) {setGuestEmailSent(guestEmail.trim());return;}
       saveGuestSession(created);
       setGuest(created);
       setSession(null);
@@ -487,7 +492,8 @@ function App() {
     setProfileMessage("");
     try {
       if (guest) {
-        const updated = await updateGuestProfile(guest, apiBaseUrl, profileName, profileEmail, countriesMode ? { countryCode: profileCountry, profileConsent, communityRole: profileRole } : {});
+        const updated = await updateGuestProfile(guest, apiBaseUrl, profileName, profileEmail, countriesMode ? { countryCode: profileCountry, profileConsent, communityRole: profileRole, language } : {});
+        if ("emailSent" in updated) {setProfileEmailSent(profileEmail.trim());return;}
         saveGuestSession(updated);
         setGuest(updated);
         setProfileName(updated.guest.name);
@@ -706,6 +712,22 @@ function App() {
     }
   }
   const inApp = !["welcome", "login", "guest-entry"].includes(view);
+  useEffect(()=>{
+    if(!authReady || !apiBaseUrl)return;
+    if(!recoveryRequest.current){
+      const params=new URLSearchParams(window.location.hash.slice(1));
+      const token=params.get("passportRecovery");if(!token)return;
+      params.delete("passportRecovery");
+      const hash=params.toString();
+      window.history.replaceState(null,"",window.location.pathname+window.location.search+(hash?"#"+hash:""));
+      recoveryRequest.current=completeEmailPassport(token,apiBaseUrl);
+    }
+    let active=true;
+    void recoveryRequest.current.then(restored=>{
+      if(!active)return;saveGuestSession(restored);setGuest(restored);setSession(null);setEncounters([]);setView("discover");setGuestEmailSent("");setProfileEmailSent("");
+    }).catch(()=>{if(active)setAuthMessage(t("No pudimos completar la solicitud. Intentá de nuevo."));});
+    return()=>{active=false;};
+  },[authReady]);
   if (!authReady)
     return (
       <div className="app-shell auth-loading" role="status">{t("Cargando tu pasaporte…")}</div>
@@ -820,6 +842,7 @@ function App() {
             {guestSubmitted && (!countriesMode || !!guestEmail.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim()) && <p id="guest-email-error" className="field-error" role="alert">{t("validation.email")}</p>}
             {!countriesMode && <p className="guest-entry-note">{t("Revisá que el correo esté bien escrito: lo usaremos para compartirte el premio cuando completes el pasaporte. Podés editarlo después desde Mi perfil.")}</p>}
             {countriesMode && <><label className="country-consent"><input id="guest-consent" aria-invalid={guestSubmitted && !guestProfileConsent} aria-describedby={guestSubmitted && !guestProfileConsent ? "guest-consent-error" : undefined} type="checkbox" checked={guestProfileConsent} onChange={event=>setGuestProfileConsent(event.target.checked)} required disabled={guestBusy} />{t("Acepto que mi nombre y país aparezcan en la comunidad y en mi QR. Mi correo permanece privado.")}</label>{guestSubmitted && !guestProfileConsent && <p id="guest-consent-error" className="field-error" role="alert">{t("validation.consent")}</p>}</>}
+            {guestEmailSent && <p className="email-link-status" role="status" aria-label={t("recovery.sent")}><Mail size={20}/><Check size={16}/>{guestEmailSent}</p>}
             {guestError && <p className="auth-error" role="alert">{t(guestError)}</p>}
             <button className="primary-button" type="submit" disabled={guestBusy}>
               {guestBusy ? t("Creando pasaporte…") : t("Empezar a explorar")}
@@ -924,7 +947,7 @@ function App() {
           </button>
           {session || guest ? (
             <div className="topbar-actions">
-              {view !== "profile" && <button className="profile-shortcut" type="button" onClick={() => go("profile")} aria-label={t("Abrir mi perfil")}><UserRound size={19} /><span>{t("Mi perfil")}</span></button>}
+              {view !== "profile" && <button className="profile-shortcut" type="button" onClick={() => go("profile")} aria-label={t("Abrir mi perfil")}><UserRound size={19} /><span>{guest?.guest.name || session?.name || t("Mi perfil")}</span></button>}
               <button className="topbar-disconnect" type="button" onClick={() => void endSession()} aria-label={t("Desconectar")} title={t("Desconectar")}>
                 <LogOut size={18} />
               </button>
@@ -1002,9 +1025,10 @@ function App() {
             <label htmlFor="profile-name">{t("Nombre")}</label><input id="profile-name" className="profile-edit-input" value={profileName} onChange={(event) => setProfileName(event.target.value)} minLength={2} maxLength={60} required disabled={profileBusy} />
             {countriesMode && <CommunityRoleSelector name="profile-role" value={profileRole} onChange={setProfileRole} disabled={profileBusy} />}
             {countriesMode && <><label htmlFor="profile-country">{t("País o territorio")}</label><select id="profile-country" className="country-select" value={profileCountry} onChange={event=>setProfileCountry(event.target.value)} required disabled={profileBusy}><CountryOptions /></select><label className="country-consent"><input type="checkbox" checked={profileConsent} onChange={event=>setProfileConsent(event.target.checked)} required disabled={profileBusy} />{t("Acepto publicar mi nombre y país en la comunidad y generar mi QR.")}</label></>}
-            <label htmlFor="profile-email">{t("Correo electrónico")}{countriesMode ? t(" (opcional)") : ""}</label><input id="profile-email" className="profile-edit-input" type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} maxLength={254} required={!countriesMode} disabled={profileBusy} />
+            <label htmlFor="profile-email">{t("Correo electrónico")}{countriesMode ? t(" (opcional)") : ""}</label><input id="profile-email" className="profile-edit-input" type="email" value={profileEmail} onChange={(event) => {setProfileEmail(event.target.value);setProfileEmailSent("");}} maxLength={254} required={!countriesMode} disabled={profileBusy} />
             {!countriesMode && <p>{t("Podés corregir estos datos en cualquier momento. El correo sirve para enviarte el premio al completar el pasaporte.")}</p>}
             <button className="primary-button" type="submit" disabled={profileBusy}>{profileBusy ? t("Guardando…") : t("Guardar cambios")}</button>
+            {profileEmailSent && <p className="email-link-status" role="status" aria-label={t("recovery.sent")}><Mail size={20}/><Check size={16}/>{profileEmailSent}</p>}
             {profileMessage && <p role="status">{t(profileMessage)}</p>}
           </form>
         </main>

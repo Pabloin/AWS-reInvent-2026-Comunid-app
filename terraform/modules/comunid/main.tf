@@ -44,21 +44,30 @@ module "apps" {
 }
 
 module "api" {
-  source            = "../api"
-  project_name      = var.project_name
-  environment       = var.environment
-  lambda_zip_path   = var.lambda_zip_path
-  table_name        = module.storage.table_name
-  table_arn         = module.storage.table_arn
-  media_bucket_name = module.storage.media_bucket_name
-  media_bucket_arn  = module.storage.media_bucket_arn
-  public_app_url    = "https://${lookup(var.additional_domains, "mobile", var.domain_name)}"
-  allowed_origins   = concat([for domain in concat([var.domain_name], [for domain in values(var.additional_domains) : domain if !strcontains(domain, "*")]) : "https://${domain}"], var.environment == "staging" ? ["http://127.0.0.1:5190", "http://127.0.0.1:5192"] : [])
-  tenant_domain     = var.tenant_domain != "" ? var.tenant_domain : contains(values(var.additional_domains), "*.${var.domain_name}") ? var.domain_name : ""
-  default_event_id  = var.default_event_id
-  cognito_issuer    = module.auth.issuer
-  cognito_client_id = module.auth.client_id
-  tags              = local.tags
+  source                      = "../api"
+  project_name                = var.project_name
+  environment                 = var.environment
+  lambda_zip_path             = var.lambda_zip_path
+  table_name                  = module.storage.table_name
+  table_arn                   = module.storage.table_arn
+  media_bucket_name           = module.storage.media_bucket_name
+  media_bucket_arn            = module.storage.media_bucket_arn
+  public_app_url              = "https://${lookup(var.additional_domains, "mobile", var.domain_name)}"
+  allowed_origins             = concat([for domain in concat([var.domain_name], [for domain in values(var.additional_domains) : domain if !strcontains(domain, "*")]) : "https://${domain}"], var.environment == "staging" ? ["http://127.0.0.1:5190", "http://127.0.0.1:5192"] : [])
+  tenant_domain               = var.tenant_domain != "" ? var.tenant_domain : contains(values(var.additional_domains), "*.${var.domain_name}") ? var.domain_name : ""
+  default_event_id            = var.default_event_id
+  cognito_issuer              = module.auth.issuer
+  cognito_client_id           = module.auth.client_id
+  tags                        = local.tags
+  passport_email_sender       = var.activate_email_passports ? module.passport_email.sender : ""
+  passport_email_identity_arn = module.passport_email.identity_arn
+}
+
+module "passport_email" {
+  source  = "../passport-email"
+  enabled = var.enable_email_passports
+  domain  = var.domain_name
+  zone_id = var.cloudflare_zone_id
 }
 
 moved {

@@ -16,3 +16,11 @@ variable "tenant_domain" {
   type    = string
   default = ""
 }
+variable "passport_email_sender" {
+  type    = string
+  default = ""
+}
+variable "passport_email_identity_arn" {
+  type    = string
+  default = ""
+}

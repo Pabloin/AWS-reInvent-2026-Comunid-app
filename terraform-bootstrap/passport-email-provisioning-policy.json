@@ -1,0 +1,15 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "ProvisionPassportEmailInOhio",
+    "Effect": "Allow",
+    "Action": [
+      "ses:VerifyDomainIdentity",
+      "ses:VerifyDomainDkim",
+      "ses:GetIdentityVerificationAttributes",
+      "ses:GetIdentityDkimAttributes"
+    ],
+    "Resource": "*",
+    "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-2" } }
+  }]
+}

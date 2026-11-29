@@ -155,3 +155,5 @@
 .intro-screen .intro-event{margin-top:28px}.intro-screen .intro-art{height:clamp(300px,44svh,400px)}
 .guest-entry-screen .login-hero.guest-entry-copy{margin-bottom:44px}
 .world-map-card .world-map-heading{display:flex;justify-content:flex-end;position:absolute;top:12px;right:12px;z-index:3;min-height:0;margin:0}.world-map-card .world-map-heading button{background:#282036e8;backdrop-filter:blur(6px)}.world-map-card .world-map-scroll{max-height:380px;margin-top:0}.world-map-card .world-map-scroll.map-fit{max-height:none;overflow:hidden}.world-map-card .world-map-scroll.map-fit svg{display:block;margin:0 auto;width:100%;height:auto}
+.topbar-actions .profile-shortcut{min-width:0;max-width:180px}.profile-shortcut>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profile-shortcut>svg{flex:none}@media(max-width:380px){.topbar-actions .profile-shortcut{max-width:115px}}
+.email-link-status{display:flex;align-items:center;gap:8px;margin:12px 0;color:#c8ff80;font-size:.8rem;overflow-wrap:anywhere}.email-link-status svg{flex:none}

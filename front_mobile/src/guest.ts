@@ -4,6 +4,7 @@ export type GuestProfile = {
   id: string;
   name: string;
   email: string | null;
+  emailVerified?: boolean;
   contactConsent: boolean;
   eventId: string;
   countryCode?: string;
@@ -18,6 +19,7 @@ export type GuestSession = {
   guest: GuestProfile;
   token: string;
 };
+export type EmailLinkPending = { emailSent: true };
 
 const storageKey = tenantStorageKey("comunid:guest-session");
 
@@ -61,7 +63,7 @@ async function guestRequest<T>(
   return response.json() as Promise<T>;
 }
 
-export async function createGuest(name: string, email: string, apiBaseUrl: string, details: { countryCode?: string; profileConsent?: boolean; communityRole?: string } = {}): Promise<GuestSession> {
+export async function createGuest(name: string, email: string, apiBaseUrl: string, details: { countryCode?: string; profileConsent?: boolean; communityRole?: string; language?: string } = {}): Promise<GuestSession | EmailLinkPending> {
   const normalized = name.trim().replace(/\s+/g, " ");
   if (normalized.length < 2 || normalized.length > 60) {
     throw new Error(t("Ingresá un nombre de 2 a 60 caracteres."));
@@ -81,20 +83,25 @@ export async function createGuest(name: string, email: string, apiBaseUrl: strin
       token: "local-demo",
     };
   }
-  return guestRequest<GuestSession>(apiBaseUrl, "/guests", {
+  return guestRequest<GuestSession | EmailLinkPending>(apiBaseUrl, "/guests", {
     method: "POST",
     body: JSON.stringify({ name: normalized, email: email.trim() || null, ...details }),
   });
 }
 
-export async function updateGuestProfile(session: GuestSession, apiBaseUrl: string, name: string, email: string, details: { countryCode?: string; profileConsent?: boolean; communityRole?: string } = {}): Promise<GuestSession> {
+export async function updateGuestProfile(session: GuestSession, apiBaseUrl: string, name: string, email: string, details: { countryCode?: string; profileConsent?: boolean; communityRole?: string; language?:string } = {}): Promise<GuestSession | EmailLinkPending> {
   const normalized = name.trim().replace(/\s+/g, " ");
   if (normalized.length < 2 || normalized.length > 60) throw new Error(t("Ingresá un nombre de 2 a 60 caracteres."));
   if (!apiBaseUrl) return { ...session, guest: { ...session.guest, name: normalized, email: email.trim() || null, ...details, ...(details.countryCode && details.profileConsent ? { profileId: `member-${session.guest.id}` } : {}) } };
-  const result = await guestRequest<{ guest: GuestProfile }>(apiBaseUrl, "/guests/me/profile", {
+  const result = await guestRequest<{ guest: GuestProfile } | EmailLinkPending>(apiBaseUrl, "/guests/me/profile", {
     method: "PUT", body: JSON.stringify({ name: normalized, email: email.trim() || null, ...details }),
   }, session.token);
+  if ("emailSent" in result) return result;
   return { ...session, guest: result.guest };
+}
+
+export async function completeEmailPassport(token:string, apiBaseUrl:string):Promise<GuestSession> {
+  return guestRequest(apiBaseUrl,"/guests/email/complete",{method:"POST",body:JSON.stringify({token})});
 }
 
 export async function refreshGuest(session: GuestSession, apiBaseUrl: string): Promise<GuestSession> {

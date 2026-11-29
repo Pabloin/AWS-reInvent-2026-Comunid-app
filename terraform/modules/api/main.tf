@@ -31,7 +31,7 @@ resource "aws_iam_role_policy" "lambda" {
   role = aws_iam_role.lambda.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       { Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"], Resource = "arn:aws:logs:*:*:*" },
       { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:UpdateItem"], Resource = [var.table_arn, "${var.table_arn}/index/*"] },
       { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource = "${var.media_bucket_arn}/*" },
@@ -39,7 +39,7 @@ resource "aws_iam_role_policy" "lambda" {
       { Effect = "Allow", Action = ["rekognition:CreateUser", "rekognition:IndexFaces", "rekognition:AssociateFaces", "rekognition:DisassociateFaces", "rekognition:DeleteFaces", "rekognition:SearchUsersByImage"], Resource = [aws_rekognition_collection.faces.arn, "${aws_rekognition_collection.faces.arn}-tenant-*"] },
       { Effect = "Allow", Action = ["rekognition:CreateCollection"], Resource = "${aws_rekognition_collection.faces.arn}-tenant-*" },
       { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = aws_secretsmanager_secret.admin_token.arn }
-    ]
+    ], var.passport_email_sender == "" ? [] : [{ Effect = "Allow", Action = ["ses:SendEmail"], Resource = var.passport_email_identity_arn, Condition = { StringEquals = { "ses:FromAddress" = var.passport_email_sender } } }])
   })
 }
 
@@ -53,7 +53,7 @@ resource "aws_lambda_function" "api" {
   timeout          = 30
   memory_size      = 256
   environment {
-    variables = {
+    variables = merge({
       TENANT_DOMAIN      = var.tenant_domain
       TABLE_NAME         = var.table_name
       MEDIA_BUCKET       = var.media_bucket_name
@@ -62,7 +62,7 @@ resource "aws_lambda_function" "api" {
       DEFAULT_EVENT_ID   = var.default_event_id
       ADMIN_SECRET_ARN   = aws_secretsmanager_secret.admin_token.arn
       FACE_COLLECTION_ID = aws_rekognition_collection.faces.collection_id
-    }
+    }, var.passport_email_sender == "" ? {} : { PASSPORT_EMAIL_SENDER = var.passport_email_sender })
   }
   tags = var.tags
 }

@@ -5,11 +5,13 @@ module "comunid" {
     aws             = aws
     aws.certificate = aws.us_east_1
   }
-  enable_cicd   = false
-  project_name  = "comunid-tenants"
-  environment   = "production"
-  domain_name   = "tenants.comunid.app"
-  tenant_domain = "comunid.app"
+  enable_cicd              = false
+  enable_email_passports   = var.enable_email_passports
+  activate_email_passports = var.activate_email_passports
+  project_name             = "comunid-tenants"
+  environment              = "production"
+  domain_name              = "tenants.comunid.app"
+  tenant_domain            = "comunid.app"
   additional_domains = {
     wildcard = "*.comunid.app"
   }

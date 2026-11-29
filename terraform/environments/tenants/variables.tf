@@ -15,3 +15,11 @@ variable "lambda_zip_path" {
   type    = string
   default = "../../../backend/dist/api.zip"
 }
+variable "enable_email_passports" {
+  type    = bool
+  default = false
+}
+variable "activate_email_passports" {
+  type    = bool
+  default = false
+}
