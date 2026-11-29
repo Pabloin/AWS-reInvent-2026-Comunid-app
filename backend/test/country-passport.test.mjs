@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, DeleteCommand, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { handler } from "../functions/api.mjs";
 const req=(method,path,token,body)=>({rawPath:path,requestContext:{http:{method}},headers:token?{authorization:`Guest ${token}`}:{},body:body?JSON.stringify(body):undefined});
 const data=response=>JSON.parse(response.body);
@@ -14,6 +14,7 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
     const input=command.input;
     if(command instanceof GetCommand)return {Item:items.get(key(input.Key))};
     if(command instanceof PutCommand){if(input.ConditionExpression&&items.has(key(input.Item)))throw Object.assign(new Error("duplicate"),{name:"ConditionalCheckFailedException"});items.set(key(input.Item),structuredClone(input.Item));return {};}
+    if(command instanceof DeleteCommand){items.delete(key(input.Key));return {};}
     if(command instanceof QueryCommand)return {Items:[...items.values()].filter(item=>item.pk===input.ExpressionAttributeValues[":pk"]&&item.sk.startsWith(input.ExpressionAttributeValues[":prefix"]))};
     if(command instanceof UpdateCommand){const item={...items.get(key(input.Key))};for(const assignment of input.UpdateExpression.slice(4).split(",")){const [name,value]=assignment.trim().split(/\s*=\s*/);item[input.ExpressionAttributeNames[name]]=input.ExpressionAttributeValues[value];}items.set(key(item),item);return {Attributes:item};}
     throw new Error(`Unexpected ${command.constructor.name}`);
@@ -25,6 +26,21 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
     assert.equal((await call("POST","/guests",null,{name:"Invalid role",countryCode:"AR",profileConsent:true,communityRole:"admin"})).statusCode,422);
     const create=async(name,country)=>{const response=await call("POST","/guests",null,{name,email:`${name}@example.test`,countryCode:country,profileConsent:true});assert.equal(response.statusCode,201);return data(response);};
     const alice=await create("Alice","AR"),bob=await create("Bob","PY"),carol=await create("Carol","PY");
+    assert.equal((await call("GET","/guests/me/messages")).statusCode,401);
+    const sent=await call("POST","/guests/me/messages",alice.token,{recipientId:bob.guest.profileId,text:"Hola Bob",senderId:carol.guest.profileId});
+    assert.equal(sent.statusCode,201);
+    assert.equal(data(sent).message.senderId,alice.guest.profileId);
+    assert.equal(data(await call("GET","/guests/me/messages",bob.token)).messages[0].text,"Hola Bob");
+    assert.equal(data(await call("GET","/guests/me/messages",alice.token)).messages.length,1);
+    assert.equal(data(await call("GET","/guests/me/messages",carol.token)).messages.length,0);
+    assert.equal((await call("POST","/guests/me/messages",alice.token,{recipientId:bob.guest.profileId,text:"x".repeat(501)})).statusCode,422);
+    assert.equal((await handler(req("GET","/t/argentina/guests/me/messages",alice.token))).statusCode,401);
+    assert.equal((await call("PUT","/guests/me/presence",null)).statusCode,401);
+    assert.equal((await call("PUT","/guests/me/presence",alice.token)).statusCode,200);
+    assert.deepEqual(data(await call("GET","/guests/live")).profileIds,[alice.guest.profileId]);
+    assert.equal((await handler(req("GET","/t/argentina/guests/live"))).statusCode,401);
+    assert.equal((await call("DELETE","/guests/me/presence",alice.token)).statusCode,200);
+    assert.deepEqual(data(await call("GET","/guests/live")).profileIds,[]);
     assert.equal(alice.guest.communityRole,"community-member");
     const roleUpdate=await call("PUT","/guests/me/profile",alice.token,{name:"Alice",countryCode:"AR",profileConsent:true,communityRole:"hero"});
     assert.equal(data(roleUpdate).guest.communityRole,"hero");
@@ -33,6 +49,7 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
     assert.equal((await handler(req("GET","/t/argentina/guests/me",alice.token))).statusCode,401);
     assert.equal((await call("POST","/guests/me/encounters",alice.token,{profileId:alice.guest.profileId})).statusCode,422);
     const first=data(await call("POST","/guests/me/encounters",alice.token,{profileId:bob.guest.profileId,countryCode:"US"}));assert.equal(first.countryCode,"PY");assert.equal(first.profileName,"Bob");
+    assert.equal(first.communityRole,"community-member");
     const edit=await call("PUT","/guests/me/profile",bob.token,{name:"Bob Updated",email:"",countryCode:"US",profileConsent:true});assert.equal(edit.statusCode,200);assert.equal(data(edit).guest.countryCode,"US");
     const duplicate=data(await call("POST","/guests/me/encounters",alice.token,{profileId:bob.guest.profileId}));assert.equal(duplicate.countryCode,"PY");assert.equal(duplicate.collectedAt,first.collectedAt);
     const second=data(await call("POST","/guests/me/encounters",alice.token,{profileId:carol.guest.profileId}));assert.equal(second.countryCode,"PY");

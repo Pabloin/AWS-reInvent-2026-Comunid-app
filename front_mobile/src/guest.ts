@@ -101,11 +101,15 @@ export async function refreshGuest(session: GuestSession, apiBaseUrl: string): P
   return { ...session, guest: result.guest };
 }
 
-export async function listGuestEncounters(session: GuestSession, apiBaseUrl: string): Promise<{ encounters: Array<{ profileId: string; collectedAt: string; eventId: string; countryCode?: string; profileName?: string }> }> {
+export async function setGuestPresence(session: GuestSession, apiBaseUrl: string, online: boolean): Promise<void> {
+  await guestRequest(apiBaseUrl, "/guests/me/presence", { method: online ? "PUT" : "DELETE" }, session.token);
+}
+
+export async function listGuestEncounters(session: GuestSession, apiBaseUrl: string): Promise<{ encounters: Array<{ profileId: string; collectedAt: string; eventId: string; countryCode?: string; profileName?: string; communityRole?: string }> }> {
   return guestRequest(apiBaseUrl, "/guests/me/encounters", {}, session.token);
 }
 
-export async function recordGuestEncounter(session: GuestSession, apiBaseUrl: string, profileId: string): Promise<{collectedAt:string; countryCode?:string; profileName?:string}> {
+export async function recordGuestEncounter(session: GuestSession, apiBaseUrl: string, profileId: string): Promise<{collectedAt:string; countryCode?:string; profileName?:string; communityRole?:string}> {
   return guestRequest(apiBaseUrl, "/guests/me/encounters", {
     method: "POST",
     body: JSON.stringify({ profileId }),

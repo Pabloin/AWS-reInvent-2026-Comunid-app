@@ -1,3 +1,4 @@
+import { ParticipantMessages } from "./ParticipantMessages";
 import { LanguageSelector } from "./LanguageSelector";
 import { CommunityRoleSelector, communityRoleLabel } from "./community-roles";
 import { t, useLanguage } from "./translations";
@@ -47,6 +48,7 @@ import {
   removeGuestContact,
   saveGuestSession,
   setGuestContact,
+  setGuestPresence,
   updateGuestProfile,
   type GuestSession,
 } from "./guest";
@@ -157,6 +159,11 @@ function App() {
   const [authReady, setAuthReady] = useState(false);
   const [session, setSession] = useState<AttendeeSession | null>(null);
   const [guest, setGuest] = useState<GuestSession | null>(readGuestSession);
+  const [messageContact, setMessageContact] = useState<Pick<BuilderProfile, "id" | "name"> | null>(null);
+  const [online, setOnline] = useState(false);
+  const [onlineBusy, setOnlineBusy] = useState(false);
+  const [onlineError, setOnlineError] = useState("");
+  const [onlineProfiles, setOnlineProfiles] = useState<string[]>([]);
   const [guestName, setGuestName] = useState("");
   const [guestCountry, setGuestCountry] = useState("");
   const [guestRole, setGuestRole] = useState("community-member");
@@ -301,12 +308,14 @@ function App() {
                   eventId: string;
                   countryCode?: string;
                   profileName?: string;
+                  communityRole?: string;
                 }) => ({
                   builderId: item.profileId,
                   collectedAt: item.collectedAt,
                   eventId: item.eventId,
                   countryCode: item.countryCode,
                   profileName: item.profileName,
+                  communityRole: item.communityRole,
                 }),
               )
             : [],
@@ -334,6 +343,23 @@ function App() {
     const timer = window.setInterval(refresh, 30000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
+  useEffect(() => {
+    if (!countriesMode || !apiBaseUrl || !guest) return;
+    let active = true;
+    let first = true;
+    const refresh = () => fetch(`${apiBaseUrl}/guests/live`).then(response => response.ok ? response.json() : Promise.reject()).then(data => { if (active && Array.isArray(data.profileIds)) { setOnlineProfiles(data.profileIds); if (first) { setOnline(Boolean(guest.guest.profileId && data.profileIds.includes(guest.guest.profileId))); first = false; } } }).catch(() => undefined);
+    void refresh();
+    const timer = window.setInterval(refresh, 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [guest?.token]);
+  useEffect(() => {
+    if (!online || !guest || !apiBaseUrl) return;
+    const renew = () => { void setGuestPresence(guest, apiBaseUrl, true).catch(() => { setOnline(false); setOnlineError(t("No pudimos actualizar tu estado. Intentá de nuevo.")); }); };
+    const resume = () => { if (document.visibilityState === "visible") renew(); };
+    const timer = window.setInterval(renew, 45000);
+    document.addEventListener("visibilitychange", resume);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", resume); };
+  }, [online, guest?.token]);
   useEffect(() => {
     if (!apiBaseUrl || countriesMode) return;
     let active = true;
@@ -493,6 +519,8 @@ function App() {
     localStorage.removeItem(tenantStorageKey("comunid:pending-camera-profile"));
     setRestoredPhoto(null);
     try {
+      if (guest && online && apiBaseUrl) await setGuestPresence(guest, apiBaseUrl, false).catch(() => undefined);
+      setOnline(false);
       if (session) await logout();
       if (guest) saveGuestSession(null);
       setSession(null);
@@ -502,6 +530,22 @@ function App() {
     } catch {
       setAuthMessage(t("No pudimos cerrar la sesión. Intentá de nuevo."));
     }
+  }
+  const participantRows: BuilderProfile[] = guest?.guest.profileId ? [
+    { id: guest.guest.profileId, name: guest.guest.name, role: "builder", communityRole: guest.guest.communityRole, countryCode: guest.guest.countryCode, title: "", city: "", community: "", superpower: "", askMeAbout: "", story: "", color: "#A35CFF" },
+    ...profiles.filter(profile => profile.id !== guest.guest.profileId),
+  ] : profiles;
+  async function toggleOnline() {
+    if (!guest || onlineBusy) return;
+    setOnlineBusy(true); setOnlineError("");
+    try {
+      const next = !online;
+      if (apiBaseUrl) await setGuestPresence(guest, apiBaseUrl, next);
+      setOnline(next);
+      const id = guest.guest.profileId;
+      if (id) setOnlineProfiles(current => next ? [...new Set([...current, id])] : current.filter(item => item !== id));
+    } catch { setOnlineError(t("No pudimos actualizar tu estado. Intentá de nuevo.")); }
+    finally { setOnlineBusy(false); }
   }
   async function submitContact(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -630,7 +674,7 @@ function App() {
   async function finishEncounter() {
     if (!pending) return;
     try {
-      let recorded: {collectedAt:string;countryCode?:string;profileName?:string} | undefined;
+      let recorded: {collectedAt:string;countryCode?:string;profileName?:string;communityRole?:string} | undefined;
       if (session && authEnabled) {
         if (!apiBaseUrl) throw new Error(t("La API no está configurada."));
         const token = await accessToken();
@@ -896,6 +940,7 @@ function App() {
           )}
         </header>
       )}
+      {countriesMode && guest && <ParticipantMessages key={guest.guest.id} guest={guest} apiBaseUrl={apiBaseUrl} online={online} contact={messageContact} onContact={setMessageContact} />}
       {view === "discover" && (
         <main className="page discover-page">
           <span className="eyebrow">{guest && !session ? t("HOLA, {name}", { name: guest.guest.name.toUpperCase() }) : eventName.toUpperCase()}</span>
@@ -904,7 +949,7 @@ function App() {
           <p className="page-subtitle">
             {countriesMode ? t("Conocé personas de todo el mundo. Cada encuentro suma un país a tu pasaporte.") : t("Conocé a los Heroes de la comunidad y mirá quiénes comparten su ubicación en vivo.")}
           </p>
-          {countriesMode ? <section className="country-discover"><div className="country-discover-actions"><button className="primary-button" type="button" onClick={()=>go("scan")}><QrCode size={20} /> {t("Escanear un encuentro")}</button><button className="text-button" type="button" onClick={()=>go("passport")}>{t("Mi QR y pasaporte")} <ChevronRight size={18} /></button></div><h2>{t("Personas de la comunidad")}</h2><p className="page-subtitle">{t("El país que comparte cada persona puede convertirse en tu próximo sello.")}</p>{profiles.filter(profile=>profile.countryCode && profile.id!==guest?.guest.profileId).map(profile=><button className="country-person" key={profile.id} type="button" onClick={()=>setSelected(profile)}><Avatar profile={profile} /><span><strong>{profile.name}</strong><small>{countryName(profile.countryCode)}</small></span><ChevronRight size={18} /></button>)}{!profiles.some(profile=>profile.countryCode && profile.id!==guest?.guest.profileId)&&<p className="country-empty">{t("Todavía no hay otras personas publicadas. Compartí el enlace de re:Invent para invitar a tu próximo encuentro.")}</p>}</section> : <><section className="featured-heroes" aria-label={t("Heroes destacados")}>
+          {countriesMode ? <section className="country-discover"><h2>{t("Personas de la comunidad")}</h2><p className="page-subtitle">{t("Conocé a quienes participan del evento.")}</p><div className="featured-hero-list">{participantRows.filter(profile=>profile.countryCode).map(profile=><button className="featured-hero-card" key={profile.id} type="button" onClick={()=>profile.id===guest?.guest.profileId ? go("profile") : setMessageContact(profile)}><Avatar profile={profile} /><span><strong>{profile.name}</strong><small>{communityRoleLabel(profile.communityRole)} · {countryName(profile.countryCode)}</small>{onlineProfiles.includes(profile.id) && <small className="participant-online">● {t("En línea")}</small>}</span><b>{profile.id===guest?.guest.profileId ? t("Mi perfil") : t("messages.send")} <ChevronRight size={16} /></b></button>)}</div>{!participantRows.some(profile=>profile.countryCode)&&<p className="country-empty">{t("Todavía no hay otras personas publicadas. Compartí el enlace de re:Invent para invitar a tu próximo encuentro.")}</p>}<section className="participant-presence"><div><Users size={20} /><strong>{t("Comunidad en línea")}</strong><span>{onlineProfiles.length}</span></div><p>{t("Mostrá que estás disponible para conectar. No compartimos tu ubicación.")}</p><button type="button" className="presence-button" onClick={()=>void toggleOnline()} disabled={!guest || onlineBusy} aria-pressed={online}>{online ? t("Salir de línea") : t("Ponerme en línea")}</button>{!apiBaseUrl && <small>{t("Estado de prueba local, visible solo en este navegador.")}</small>}{onlineError && <p role="alert">{onlineError}</p>}</section></section> : <><section className="featured-heroes" aria-label={t("Heroes destacados")}>
             <h2>{t("Conocé a los Heroes")}</h2>
             <p>{tenantId && !profiles.some((profile) => profile.role === "hero") ? t("Todavía no hay Heroes publicados en esta comunidad.") : t("Elegí a uno para ver su perfil.")}</p>
             <div className="featured-hero-list">
@@ -951,9 +996,10 @@ function App() {
       )}
       {view === "profile" && (
         <main className="page account-page">
-          <span className="eyebrow">{t("MI CUENTA")}</span>
+          {!countriesMode && <span className="eyebrow">{t("MI CUENTA")}</span>}
           <h1>{t("Mi perfil")}</h1>
-          <p className="page-subtitle">{countriesMode ? t("Tu nombre y país son públicos si aceptaste participar. El correo siempre es privado.") : t("Revisá tus datos. Usaremos tu correo para compartirte un premio cuando completes el pasaporte.")}</p>
+          <p className="page-subtitle">{countriesMode ? t("Dejá que la comunidad te encuentre") : t("Revisá tus datos. Usaremos tu correo para compartirte un premio cuando completes el pasaporte.")}</p>
+          {countriesMode && guest && <OwnBadge profileId={guest.guest.profileId} name={guest.guest.name} country={guest.guest.countryCode} role={guest.guest.communityRole} localDemo={guest.token === "local-demo"} />}
           <form className="account-card" aria-label={t("Datos de tu perfil")} onSubmit={(event) => void saveProfile(event)}>
             <div className="account-card-header"><span className="account-avatar"><UserRound size={28} /></span><LanguageSelector /></div>
             <label htmlFor="profile-name">{t("Nombre")}</label><input id="profile-name" className="profile-edit-input" value={profileName} onChange={(event) => setProfileName(event.target.value)} minLength={2} maxLength={60} required disabled={profileBusy} />
@@ -964,10 +1010,9 @@ function App() {
             <button className="primary-button" type="submit" disabled={profileBusy}>{profileBusy ? t("Guardando…") : t("Guardar cambios")}</button>
             {profileMessage && <p role="status">{t(profileMessage)}</p>}
           </form>
-          {countriesMode && guest && <OwnBadge profileId={guest.guest.profileId} name={guest.guest.name} country={guest.guest.countryCode} role={guest.guest.communityRole} localDemo={guest.token === "local-demo"} />}
         </main>
       )}
-      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport encounters={encounters} name={guest?.guest.name || session?.name || t("Mi perfil")} profileId={guest?.guest.profileId} country={guest?.guest.countryCode} role={guest?.guest.communityRole} localDemo={guest?.token === "local-demo"} brand={<Brand />} /></Suspense>}
+      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport encounters={encounters} profiles={profiles} name={guest?.guest.name || session?.name || t("Mi perfil")} brand={<Brand />} /></Suspense>}
       {view === "passport" && !countriesMode && (
         <main className="page passport-page">
           <div className="page-center">

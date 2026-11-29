@@ -23,6 +23,7 @@ export type Encounter = {
   eventId: string;
   countryCode?: string;
   profileName?: string;
+  communityRole?: string;
 };
 
 export type Quest = {
@@ -65,7 +66,7 @@ export function questProgress(quest: Quest, profiles: BuilderProfile[], encounte
   return profiles.filter((profile) => uniqueIds.has(profile.id) && (!quest.role || profile.role === quest.role)).length;
 }
 
-export function collectEncounter(current: Encounter[], builderId: string, eventId = "nerdearla-2026", snapshot?: Pick<Encounter, "countryCode" | "profileName" | "collectedAt">): Encounter[] {
+export function collectEncounter(current: Encounter[], builderId: string, eventId = "nerdearla-2026", snapshot?: Pick<Encounter, "countryCode" | "profileName" | "collectedAt" | "communityRole">): Encounter[] {
   if (current.some((encounter) => encounter.builderId === builderId && encounter.eventId === eventId)) return current;
-  return [{ builderId, eventId, collectedAt: snapshot?.collectedAt || new Date().toISOString(), ...(snapshot?.countryCode ? { countryCode: snapshot.countryCode, profileName: snapshot.profileName } : {}) }, ...current];
+  return [{ builderId, eventId, collectedAt: snapshot?.collectedAt || new Date().toISOString(), ...(snapshot?.countryCode ? { countryCode: snapshot.countryCode, profileName: snapshot.profileName, communityRole: snapshot.communityRole } : {}) }, ...current];
 }

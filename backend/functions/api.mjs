@@ -360,8 +360,43 @@ async function guestEncounters(guestId) {
 
 async function guestRoute(event, method, parts) {
   if (method === "POST" && parts.length === 1) return createGuest(event);
+  if (collectsCountries() && method === "GET" && parts[1] === "live" && parts.length === 2) {
+    const people = await queryAll({ TableName: tableName, KeyConditionExpression: "pk = :pk AND begins_with(sk, :prefix)", ExpressionAttributeValues: { ":pk": `EVENT#${currentEventId()}`, ":prefix": "PRESENCE#" } });
+    return json(event, 200, { profileIds: people.filter(person => person.expiresAt > Date.now()).map(person => person.profileId) });
+  }
   const guest = await guestFromRequest(event);
   if (!guest) return json(event, 401, { error: "guest_authentication_required" });
+  if (collectsCountries() && parts[1] === "me" && parts[2] === "messages" && parts.length === 3) {
+    if (!guest.profileId || !guest.profileConsent) return json(event, 422, { error: "public_profile_required" });
+    const pk = `MESSAGES#${currentEventId()}#${guest.profileId}`;
+    if (method === "GET") {
+      const result = await database.send(new QueryCommand({ TableName: tableName, KeyConditionExpression: "pk = :pk AND begins_with(sk, :prefix)", ExpressionAttributeValues: { ":pk": pk, ":prefix": "MESSAGE#" }, ScanIndexForward: false, Limit: 100 }));
+      return json(event, 200, { messages: (result.Items || []).map(({ id, senderId, senderName, recipientId, recipientName, text, sentAt }) => ({ id, senderId, senderName, recipientId, recipientName, text, sentAt })) });
+    }
+    if (method === "POST") {
+      const input = parseBody(event);
+      const text = typeof input.text === "string" ? input.text.trim() : "";
+      if (!text || text.length > 500 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text) || typeof input.recipientId !== "string" || input.recipientId === guest.profileId) return json(event, 422, { error: "invalid_message" });
+      const recipient = await persistedProfile(input.recipientId);
+      if (!recipient || recipient.consent !== true || !recipient.countryCode) return json(event, 404, { error: "recipient_not_found" });
+      const message = { id: randomUUID(), senderId: guest.profileId, senderName: guest.name, recipientId: recipient.id, recipientName: recipient.name, text, sentAt: new Date().toISOString() };
+      const sk = `MESSAGE#${message.sentAt}#${message.id}`;
+      await Promise.all([guest.profileId, recipient.id].map(profileId => database.send(new PutCommand({ TableName: tableName, Item: { pk: `MESSAGES#${currentEventId()}#${profileId}`, sk, ...message } }))));
+      return json(event, 201, { message });
+    }
+  }
+  if (collectsCountries() && parts[1] === "me" && parts[2] === "presence" && parts.length === 3) {
+    if (!guest.profileId || !guest.profileConsent) return json(event, 422, { error: "public_profile_required" });
+    const key = { pk: `EVENT#${currentEventId()}`, sk: `PRESENCE#${guest.profileId}` };
+    if (method === "PUT") {
+      await database.send(new PutCommand({ TableName: tableName, Item: { ...key, profileId: guest.profileId, expiresAt: Date.now() + 120000 } }));
+      return json(event, 200, { online: true });
+    }
+    if (method === "DELETE") {
+      await database.send(new DeleteCommand({ TableName: tableName, Key: key }));
+      return json(event, 200, { online: false });
+    }
+  }
   if (method === "GET" && parts[1] === "me" && parts.length === 2) {
     return json(event, 200, { guest: guestPublic(guest) });
   }
@@ -400,7 +435,7 @@ async function guestRoute(event, method, parts) {
       const profile = collectsCountries() ? await persistedProfile(keys.profileId) : null;
       if (collectsCountries() && keys.profileId === guest.profileId) return json(event, 422, { error: "self_encounter_not_allowed" });
       if (collectsCountries() && !countryCode(profile?.countryCode)) return json(event, 422, { error: "participant_country_required" });
-      const snapshot = collectsCountries() ? { countryCode: countryCode(profile.countryCode), profileName: profile.name } : {};
+      const snapshot = collectsCountries() ? { countryCode: countryCode(profile.countryCode), profileName: profile.name, communityRole: communityRoles.has(profile.communityRole) ? profile.communityRole : "community-member" } : {};
       const timestamp = new Date().toISOString();
       let recorded = { ...keys, entityType: "ENCOUNTER", collectedAt: timestamp, ...snapshot };
       await database.send(new PutCommand({
