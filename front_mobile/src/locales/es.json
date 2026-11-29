@@ -1,4 +1,9 @@
 {
+  "messages.sent": "Enviado",
+  "messages.read": "Leído",
+  "messages.sending": "Enviando…",
+  "messages.unread": "{count} mensajes sin leer",
+  "messages.readError": "No pudimos confirmar la lectura. Intentá de nuevo.",
   "messages.inbox": "Mensajes",
   "messages.send": "Enviar mensaje",
   "messages.write": "Tu mensaje",

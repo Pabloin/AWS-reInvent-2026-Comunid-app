@@ -33,6 +33,12 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
     assert.equal(data(await call("GET","/guests/me/messages",bob.token)).messages[0].text,"Hola Bob");
     assert.equal(data(await call("GET","/guests/me/messages",alice.token)).messages.length,1);
     assert.equal(data(await call("GET","/guests/me/messages",carol.token)).messages.length,0);
+    const receipt={messages:[{id:data(sent).message.id,sentAt:data(sent).message.sentAt}]};
+    assert.equal((await call("PUT","/guests/me/messages",alice.token,receipt)).statusCode,200);
+    assert.ok(!data(await call("GET","/guests/me/messages",alice.token)).messages[0].readAt);
+    assert.equal((await call("PUT","/guests/me/messages",bob.token,receipt)).statusCode,200);
+    assert.ok(data(await call("GET","/guests/me/messages",alice.token)).messages[0].readAt);
+    assert.ok(data(await call("GET","/guests/me/messages",bob.token)).messages[0].readAt);
     assert.equal((await call("POST","/guests/me/messages",alice.token,{recipientId:bob.guest.profileId,text:"x".repeat(501)})).statusCode,422);
     assert.equal((await handler(req("GET","/t/argentina/guests/me/messages",alice.token))).statusCode,401);
     assert.equal((await call("PUT","/guests/me/presence",null)).statusCode,401);

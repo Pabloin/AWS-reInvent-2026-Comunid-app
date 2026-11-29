@@ -370,8 +370,21 @@ async function guestRoute(event, method, parts) {
     if (!guest.profileId || !guest.profileConsent) return json(event, 422, { error: "public_profile_required" });
     const pk = `MESSAGES#${currentEventId()}#${guest.profileId}`;
     if (method === "GET") {
-      const result = await database.send(new QueryCommand({ TableName: tableName, KeyConditionExpression: "pk = :pk AND begins_with(sk, :prefix)", ExpressionAttributeValues: { ":pk": pk, ":prefix": "MESSAGE#" }, ScanIndexForward: false, Limit: 100 }));
-      return json(event, 200, { messages: (result.Items || []).map(({ id, senderId, senderName, recipientId, recipientName, text, sentAt }) => ({ id, senderId, senderName, recipientId, recipientName, text, sentAt })) });
+      const result = { Items: await queryAll({ TableName: tableName, KeyConditionExpression: "pk = :pk AND begins_with(sk, :prefix)", ExpressionAttributeValues: { ":pk": pk, ":prefix": "MESSAGE#" }, ScanIndexForward: false }) };
+      return json(event, 200, { messages: (result.Items || []).map(({ id, senderId, senderName, recipientId, recipientName, text, sentAt, readAt }) => ({ id, senderId, senderName, recipientId, recipientName, text, sentAt, ...(readAt ? { readAt } : {}) })) });
+    }
+    if (method === "PUT") {
+      const input = parseBody(event);
+      if (!Array.isArray(input.messages) || input.messages.length > 100 || input.messages.some(item => !item || typeof item.id !== "string" || !/^[0-9a-f-]{36}$/.test(item.id) || typeof item.sentAt !== "string" || !/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(item.sentAt))) return json(event, 422, { error: "invalid_messages" });
+      const readAt = new Date().toISOString();
+      await Promise.all(input.messages.map(async item => {
+        const sk = `MESSAGE#${item.sentAt}#${item.id}`;
+        const result = await database.send(new GetCommand({ TableName: tableName, Key: { pk, sk } }));
+        const message = result.Item;
+        if (!message || message.recipientId !== guest.profileId) return;
+        await Promise.all([guest.profileId, message.senderId].map(profileId => database.send(new UpdateCommand({ TableName: tableName, Key: { pk: `MESSAGES#${currentEventId()}#${profileId}`, sk }, UpdateExpression: "SET #readAt = :readAt", ExpressionAttributeNames: { "#readAt": "readAt" }, ExpressionAttributeValues: { ":readAt": message.readAt || readAt }, ConditionExpression: "attribute_exists(pk) AND attribute_exists(sk)" }))));
+      }));
+      return json(event, 200, { readAt });
     }
     if (method === "POST") {
       const input = parseBody(event);
