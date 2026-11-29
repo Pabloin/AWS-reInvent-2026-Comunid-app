@@ -2,7 +2,7 @@ name: Comunid reInvent Android
 run-name: Android reInvent beta · ${{ github.sha }}
 on:
   push:
-    branches: [feat/reinvent-version]
+    branches: [feat/reinvent-android]
     paths:
       - 'front_mobile/**'
       - 'shared/**'
