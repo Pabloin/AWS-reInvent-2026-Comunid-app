@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Exact commit SHA from feat/multitenant to test and deploy
+        description: Exact commit SHA from the selected release branch to test and deploy
         type: string
         required: true
       deploy:
@@ -61,8 +61,8 @@ jobs:
           fetch-depth: 0
       - name: Verify release branch
         run: |
-          git fetch origin feat/multitenant
-          git merge-base --is-ancestor "$SOURCE_SHA" origin/feat/multitenant
+          git fetch origin feat/reinvent-version
+          git merge-base --is-ancestor "$SOURCE_SHA" origin/feat/reinvent-version
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - uses: actions/setup-node@v4
         with:

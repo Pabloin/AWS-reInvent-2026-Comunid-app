@@ -1,7 +1,7 @@
 import "./styles.css";
 import { translations } from "./translations.js";
 
-const appUrl = import.meta.env.VITE_APP_URL || (import.meta.env.DEV ? "http://127.0.0.1:5190/" : "/app/");
+const appUrl = import.meta.env.DEV ? "http://127.0.0.1:5190/" : "https://reinvent.comunid.app/";
 const languageStorageKey = "comunid:language";
 const supportedLanguages = Object.keys(translations);
 const savedLanguage = localStorage.getItem(languageStorageKey);
