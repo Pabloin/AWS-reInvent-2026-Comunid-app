@@ -4,14 +4,28 @@ import { LockKeyhole, Users } from "lucide-react";
 import world from "@svg-maps/world";
 import type { BuilderProfile, Encounter } from "./domain";
 import { communityRoles, communityRoleLabel, CommunityRoleIcon } from "./community-roles";
+import { loadEncounterPhoto, type GuestSession } from "./guest";
 import { PassportReward } from "./PassportReward";
 import { collectedCountries, countryName, mapCountryCode } from "./country-passport";
 
-export function CountryPassport({encounters,profiles,name,country,role,online,brand,profileId}:{encounters:Encounter[];profiles:BuilderProfile[];name:string;country?:string;role?:string;online:boolean;brand:ReactNode;profileId?:string}) {
+export function CountryPassport({encounters,profiles,name,country,role,online,brand,profileId,guest,apiBaseUrl}:{encounters:Encounter[];profiles:BuilderProfile[];name:string;country?:string;role?:string;online:boolean;brand:ReactNode;profileId?:string;guest:GuestSession|null;apiBaseUrl:string}) {
   const { language } = useLanguage();
   const collection=useMemo(()=>collectedCountries(encounters),[encounters,language]);
   const people=useMemo(()=>[...new Map(encounters.map(item=>[`${item.eventId}:${item.builderId}`,item])).values()],[encounters]);
   const unlocked=new Set(collection.map(item=>item.code));
+  const [photoPerson,setPhotoPerson]=useState<Encounter|null>(null);
+  const [photoUrl,setPhotoUrl]=useState("");
+  const [photoError,setPhotoError]=useState("");
+  const photoClose=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    if(!photoPerson || !guest)return;
+    let active=true; let url="";
+    setPhotoUrl(""); setPhotoError(""); photoClose.current?.focus();
+    void loadEncounterPhoto(guest,apiBaseUrl,photoPerson.builderId).then(blob=>{url=URL.createObjectURL(blob);if(active)setPhotoUrl(url);else URL.revokeObjectURL(url);}).catch(()=>{if(active)setPhotoError(t("encounterPhoto.loadError"));});
+    const onKey=(event:KeyboardEvent)=>{if(event.key==="Escape")setPhotoPerson(null);if(event.key==="Tab"){event.preventDefault();photoClose.current?.focus();}};
+    window.addEventListener("keydown",onKey);
+    return ()=>{active=false;if(url)URL.revokeObjectURL(url);window.removeEventListener("keydown",onKey);};
+  },[photoPerson,guest,apiBaseUrl]);
   const [selected,setSelected]=useState("");
   const [profileOpen,setProfileOpen]=useState(false);
   const [encounterPin,setEncounterPin]=useState<string|null>(null);
@@ -68,7 +82,8 @@ export function CountryPassport({encounters,profiles,name,country,role,online,br
       <small className="world-map-credit">{t("Mapa:")} <a href="https://mapsvg.com/maps/world" target="_blank" rel="noreferrer">MapSVG</a> / <a href="https://github.com/VictorCazanave/svg-maps/tree/master/packages/world" target="_blank" rel="noreferrer">@svg-maps/world</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>{t(". Colores adaptados para Comunid.")}</small>
     </section>
 
-    {people.length > 0 && <section className="passport-people"><h2>{t("Tus encuentros")}</h2>{people.map(person=><div className="reinvent-passport-person" key={`${person.eventId}:${person.builderId}`}><span className="reinvent-passport-person-icon"><Users size={20} /></span><span><strong>{person.profileName || t("Participante")}</strong><small>{person.countryCode ? countryName(person.countryCode) : t("País sin indicar")} · {new Date(person.collectedAt).toLocaleDateString(language)}</small></span></div>)}</section>}
+    {people.length > 0 && <section className="passport-people"><h2>{t("Tus encuentros")}</h2>{people.map(person=>person.hasPhoto && guest ? <button type="button" className="reinvent-passport-person encounter-photo-row" key={`${person.eventId}:${person.builderId}`} onClick={()=>setPhotoPerson(person)}><span className="reinvent-passport-person-icon"><Users size={20} /></span><span><strong>{person.profileName || t("Participante")}</strong><small>{person.countryCode ? countryName(person.countryCode) : t("País sin indicar")} · {new Date(person.collectedAt).toLocaleDateString(language)}</small><small>{t("encounterPhoto.view")}</small></span></button> : <div className="reinvent-passport-person" key={`${person.eventId}:${person.builderId}`}><span className="reinvent-passport-person-icon"><Users size={20} /></span><span><strong>{person.profileName || t("Participante")}</strong><small>{person.countryCode ? countryName(person.countryCode) : t("País sin indicar")} · {new Date(person.collectedAt).toLocaleDateString(language)}</small></span></div>)}</section>}
+    {photoPerson && <div className="passport-reward-backdrop" onClick={event=>{if(event.currentTarget===event.target)setPhotoPerson(null);}}><section className="encounter-photo-dialog" role="dialog" aria-modal="true" aria-labelledby="encounter-photo-title"><h2 id="encounter-photo-title">{t("encounterPhoto.with",{name:photoPerson.profileName || t("Participante")})}</h2>{photoUrl ? <img src={photoUrl} alt={t("Selfie del encuentro")} /> : <p role="status">{photoError || t("encounterPhoto.loading")}</p>}<button ref={photoClose} type="button" className="primary-button" onClick={()=>setPhotoPerson(null)}>{t("Cerrar")}</button></section></div>}
     <p className="country-note">{t("El país es declarado por cada participante. Tu país de origen no se suma automáticamente. Los encuentros guardan el país indicado al momento de conocerse.")}</p>
   </main>;
 }

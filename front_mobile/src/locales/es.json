@@ -1,4 +1,10 @@
 {
+  "encounterPhoto.private": "La foto se guardará de forma privada en tu pasaporte.",
+  "encounterPhoto.view": "Ver selfie",
+  "encounterPhoto.with": "Tu encuentro con {name}",
+  "encounterPhoto.loading": "Cargando foto…",
+  "encounterPhoto.loadError": "No pudimos cargar la foto. Intentá de nuevo.",
+  "encounterPhoto.saveError": "Guardamos el encuentro, pero no la foto. Intentá guardarla de nuevo.",
   "reward.title": "Tu próxima insignia",
   "reward.complete": "¡Pasaporte completo!",
   "reward.earned": "Desbloqueaste tu insignia. Seguí sumando conexiones.",

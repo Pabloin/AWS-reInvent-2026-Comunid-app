@@ -1,4 +1,10 @@
 {
+  "encounterPhoto.private": "The photo will be saved privately in your passport.",
+  "encounterPhoto.view": "View selfie",
+  "encounterPhoto.with": "Your encounter with {name}",
+  "encounterPhoto.loading": "Loading photo…",
+  "encounterPhoto.loadError": "We could not load the photo. Please try again.",
+  "encounterPhoto.saveError": "Your encounter was saved, but the photo was not. Please try saving it again.",
   "reward.title": "Your next badge",
   "reward.complete": "Passport complete!",
   "reward.earned": "You unlocked your badge. Keep making connections.",

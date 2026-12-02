@@ -5,6 +5,7 @@ import { AssociateFacesCommand, CreateCollectionCommand, CreateUserCommand, Dele
 import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 import QRCode from "qrcode";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { passportEmail } from "./passport-email.mjs";
 import { tenantContext, tenant, scopedDatabase, validTenantId } from "./tenancy.mjs";
 import { demoProfiles } from "./demo-profiles.mjs";
@@ -35,6 +36,7 @@ function profileUrl(profileId) {
 const rekognition = new RekognitionClient({});
 const secrets = new SecretsManagerClient({});
 const emailService = new SESv2Client({});
+const media = new S3Client({});
 function emailPassport() {
   const sender = process.env.PASSPORT_EMAIL_SENDER || "";
   return passportEmail({ database, tableName, eventId: currentEventId(), appUrl: currentAppUrl(), enabled: Boolean(sender), publish: publishGuestProfile, publicGuest: guestPublic,
@@ -485,6 +487,28 @@ async function guestRoute(event, method, parts) {
     if (result.Attributes.profileId) await publishGuestProfile(result.Attributes);
     if (collectsCountries() && !email && guest.emailVerified && guest.email) await emailPassport().unlink(guest.email,guest.guestId);
     return json(event, 200, { guest: guestPublic(result.Attributes) });
+  }
+  if (collectsCountries() && parts[1] === "me" && parts[2] === "encounters" && parts[3] && parts[4] === "photo" && parts.length === 5 && (method === "GET" || method === "PUT")) {
+    const keys = encounterKeys({ eventId: currentEventId(), playerId: guestPlayerId(guest.guestId), profileId: parts[3] });
+    const existing = await database.send(new GetCommand({ TableName: tableName, Key: { pk: keys.pk, sk: keys.sk } }));
+    if (!existing.Item) return json(event, 404, { error: "encounter_not_found" });
+    const bucket = process.env.MEDIA_BUCKET;
+    if (!bucket) throw new Error("media_bucket_missing");
+    const id = createHash("sha256").update(JSON.stringify([tenant().id, guest.guestId, currentEventId(), keys.profileId])).digest("hex");
+    const key = `encounters/${id}`;
+    if (method === "PUT") {
+      const input = parseBody(event);
+      const bytes = imageBytes(input.photoDataUrl);
+      if (bytes.length > 2 * 1024 * 1024) return json(event, 422, { error: "image_too_large" });
+      const contentType = input.photoDataUrl.startsWith("data:image/png;") ? "image/png" : "image/jpeg";
+      await media.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: bytes, ContentType: contentType }));
+      await database.send(new UpdateCommand({ TableName: tableName, Key: { pk: keys.pk, sk: keys.sk }, UpdateExpression: "SET #photo = :photo", ExpressionAttributeNames: { "#photo": "hasPhoto" }, ExpressionAttributeValues: { ":photo": true }, ConditionExpression: "attribute_exists(pk) AND attribute_exists(sk)" }));
+      return json(event, 200, { hasPhoto: true });
+    }
+    if (!existing.Item.hasPhoto) return json(event, 404, { error: "photo_not_found" });
+    const object = await media.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    const bytes = await object.Body.transformToByteArray();
+    return { statusCode: 200, headers: { ...headers(event, object.ContentType || "image/jpeg"), "cache-control": "private, no-store" }, isBase64Encoded: true, body: Buffer.from(bytes).toString("base64") };
   }
   if (parts[1] === "me" && parts[2] === "encounters" && parts.length === 3) {
     if (method === "GET") {

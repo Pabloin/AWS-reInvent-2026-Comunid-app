@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DynamoDBDocumentClient, DeleteCommand, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { handler } from "../functions/api.mjs";
 const req=(method,path,token,body)=>({rawPath:path,requestContext:{http:{method}},headers:token?{authorization:`Guest ${token}`}:{},body:body?JSON.stringify(body):undefined});
 const data=response=>JSON.parse(response.body);
@@ -10,6 +11,13 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
   items.set("TENANTS|TENANT#reinvent",{pk:"TENANTS",sk:"TENANT#reinvent",id:"reinvent",name:"re:Invent",eventId:"reinvent-2026"});
   items.set("TENANTS|TENANT#argentina",{pk:"TENANTS",sk:"TENANT#argentina",id:"argentina",name:"Argentina",eventId:"argentina-2026"});
   const original=DynamoDBDocumentClient.prototype.send;
+  const originalS3=S3Client.prototype.send; const previousBucket=process.env.MEDIA_BUCKET; process.env.MEDIA_BUCKET="private-test-media";
+  const photos=new Map();
+  S3Client.prototype.send=async command=>{
+    if(command instanceof PutObjectCommand){photos.set(command.input.Key,{bytes:command.input.Body,type:command.input.ContentType});return {};}
+    if(command instanceof GetObjectCommand){const photo=photos.get(command.input.Key);assert.ok(photo);return {ContentType:photo.type,Body:{transformToByteArray:async()=>photo.bytes}};}
+    throw new Error("Unexpected S3 operation");
+  };
   DynamoDBDocumentClient.prototype.send=async command=>{
     const input=command.input;
     if(command instanceof GetCommand)return {Item:items.get(key(input.Key))};
@@ -63,6 +71,16 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
     assert.equal((await call("POST","/guests/me/encounters",alice.token,{profileId:alice.guest.profileId})).statusCode,422);
     const first=data(await call("POST","/guests/me/encounters",alice.token,{profileId:bob.guest.profileId,countryCode:"US"}));assert.equal(first.countryCode,"PY");assert.equal(first.profileName,"Bob");
     assert.equal(first.communityRole,"community-member");
+    const path=`/guests/me/encounters/${bob.guest.profileId}/photo`;
+    assert.equal((await call("GET",path,alice.token)).statusCode,404);
+    assert.equal((await call("PUT",path,null,{photoDataUrl})).statusCode,401);
+    assert.equal((await call("PUT",path,carol.token,{photoDataUrl})).statusCode,404);
+    assert.equal((await call("PUT",path,alice.token,{photoDataUrl:"bad"})).statusCode,400);
+    assert.equal((await call("PUT",path,alice.token,{photoDataUrl})).statusCode,200);
+    const selfie=await call("GET",path,alice.token);assert.equal(selfie.statusCode,200);assert.equal(selfie.body,photoDataUrl.split(",")[1]);assert.equal(selfie.headers["cache-control"],"private, no-store");
+    assert.equal((await call("GET",path,carol.token)).statusCode,404);
+    assert.equal((await handler(req("GET",`/t/argentina${path}`,alice.token))).statusCode,401);
+    assert.equal(data(await call("GET","/guests/me/encounters",alice.token)).encounters[0].hasPhoto,true);
     const edit=await call("PUT","/guests/me/profile",bob.token,{name:"Bob Updated",email:"",countryCode:"US",profileConsent:true});assert.equal(edit.statusCode,200);assert.equal(data(edit).guest.countryCode,"US");
     const duplicate=data(await call("POST","/guests/me/encounters",alice.token,{profileId:bob.guest.profileId}));assert.equal(duplicate.countryCode,"PY");assert.equal(duplicate.collectedAt,first.collectedAt);
     const second=data(await call("POST","/guests/me/encounters",alice.token,{profileId:carol.guest.profileId}));assert.equal(second.countryCode,"PY");
@@ -72,5 +90,5 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
     // Old private guests continue to work, and other tenants do not gain public profiles.
     assert.equal((await call("POST","/guests",null,{name:"Old app guest"})).statusCode,201);
     const legacy=data(await handler(req("POST","/t/argentina/guests",null,{name:"Argentina guest",countryCode:"AR",profileConsent:true})));assert.ok(!legacy.guest.profileId);
-  }finally{DynamoDBDocumentClient.prototype.send=original;}
+  }finally{DynamoDBDocumentClient.prototype.send=original;S3Client.prototype.send=originalS3;if(previousBucket===undefined)delete process.env.MEDIA_BUCKET;else process.env.MEDIA_BUCKET=previousBucket;}
 });

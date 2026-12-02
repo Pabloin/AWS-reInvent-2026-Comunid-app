@@ -45,6 +45,8 @@ import {
   listGuestEncounters,
   readGuestSession,
   recordGuestEncounter,
+  saveEncounterPhoto,
+  prepareEncounterPhoto,
   refreshGuest,
   removeGuestContact,
   saveGuestSession,
@@ -206,6 +208,7 @@ function App() {
   const [pending, setPending] = useState<BuilderProfile | null>(null);
   const [selected, setSelected] = useState<BuilderProfile | null>(null);
   const [selfie, setSelfie] = useState<string | null>(null);
+  const [savingEncounter, setSavingEncounter] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
@@ -315,6 +318,7 @@ function App() {
                   countryCode?: string;
                   profileName?: string;
                   communityRole?: string;
+                  hasPhoto?: boolean;
                 }) => ({
                   builderId: item.profileId,
                   collectedAt: item.collectedAt,
@@ -322,6 +326,7 @@ function App() {
                   countryCode: item.countryCode,
                   profileName: item.profileName,
                   communityRole: item.communityRole,
+                  hasPhoto: item.hasPhoto,
                 }),
               )
             : [],
@@ -680,7 +685,8 @@ function App() {
     stopCamera();
   }
   async function finishEncounter() {
-    if (!pending) return;
+    if (!pending || savingEncounter) return;
+    setSavingEncounter(true);
     try {
       let recorded: {collectedAt:string;countryCode?:string;profileName?:string;communityRole?:string} | undefined;
       if (session && authEnabled) {
@@ -700,10 +706,17 @@ function App() {
           );
       } else if (guest && apiBaseUrl) {
         recorded = await recordGuestEncounter(guest, apiBaseUrl, pending.id);
+        if (countriesMode && selfie) {
+          try { await saveEncounterPhoto(guest, apiBaseUrl, pending.id, await prepareEncounterPhoto(selfie)); }
+          catch { throw new Error(t("encounterPhoto.saveError")); }
+        }
       }
       localStorage.removeItem(tenantStorageKey("comunid:pending-camera-profile"));
       setNewCountry(Boolean(recorded?.countryCode && !passportCountries.some(item => item.code === recorded.countryCode)));
-      setEncounters((current) => collectEncounter(current, pending.id, eventId, recorded));
+      setEncounters((current) => {
+        const next = collectEncounter(current, pending.id, eventId, recorded);
+        return countriesMode && selfie && guest && apiBaseUrl ? next.map(item => item.builderId === pending.id && item.eventId === eventId ? { ...item, hasPhoto: true } : item) : next;
+      });
       go("success");
     } catch (error) {
       setMessage(
@@ -711,7 +724,7 @@ function App() {
           ? error.message
           : t("No se pudo guardar el encuentro."),
       );
-    }
+    } finally { setSavingEncounter(false); }
   }
   const inApp = !["welcome", "login", "guest-entry"].includes(view);
   useEffect(()=>{
@@ -1035,7 +1048,7 @@ function App() {
           </form>
         </main>
       )}
-      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport profileId={guest?.guest.profileId || session?.userId} online={online} encounters={encounters} profiles={profiles} country={guest?.guest.countryCode} role={guest?.guest.communityRole} name={guest?.guest.name || session?.name || t("Mi perfil")} brand={<Brand />} /></Suspense>}
+      {view === "passport" && countriesMode && <Suspense fallback={<main className="page"><p>{t("Cargando tu mapa…")}</p></main>}><CountryPassport guest={guest} apiBaseUrl={apiBaseUrl} profileId={guest?.guest.profileId || session?.userId} online={online} encounters={encounters} profiles={profiles} country={guest?.guest.countryCode} role={guest?.guest.communityRole} name={guest?.guest.name || session?.name || t("Mi perfil")} brand={<Brand />} /></Suspense>}
       {view === "passport" && !countriesMode && (
         <main className="page passport-page">
           <div className="page-center">
@@ -1261,7 +1274,7 @@ function App() {
           </div>
           <p className="camera-hint">
             {t(message) ||
-              t("La foto queda en esta sesión y no se sube al servidor.")}
+              t(countriesMode && guest && apiBaseUrl ? "encounterPhoto.private" : "La foto queda en esta sesión y no se sube al servidor.")}
           </p>
           <div className="camera-controls">
             <button
@@ -1300,7 +1313,7 @@ function App() {
           <button
             className="primary-button finish-button"
             type="button"
-            disabled={!pending}
+            disabled={!pending || savingEncounter}
             onClick={finishEncounter}
           >
             {selfie ? t("Guardar encuentro") : t("Continuar sin foto")}

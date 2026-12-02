@@ -26,6 +26,7 @@ export type Encounter = {
   countryCode?: string;
   profileName?: string;
   communityRole?: string;
+  hasPhoto?: boolean;
 };
 
 export type Quest = {

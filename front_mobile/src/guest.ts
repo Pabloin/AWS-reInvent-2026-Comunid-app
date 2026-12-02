@@ -114,7 +114,7 @@ export async function setGuestPresence(session: GuestSession, apiBaseUrl: string
   await guestRequest(apiBaseUrl, "/guests/me/presence", { method: online ? "PUT" : "DELETE" }, session.token);
 }
 
-export async function listGuestEncounters(session: GuestSession, apiBaseUrl: string): Promise<{ encounters: Array<{ profileId: string; collectedAt: string; eventId: string; countryCode?: string; profileName?: string; communityRole?: string }> }> {
+export async function listGuestEncounters(session: GuestSession, apiBaseUrl: string): Promise<{ encounters: Array<{ profileId: string; collectedAt: string; eventId: string; countryCode?: string; profileName?: string; communityRole?: string; hasPhoto?: boolean }> }> {
   return guestRequest(apiBaseUrl, "/guests/me/encounters", {}, session.token);
 }
 
@@ -144,4 +144,26 @@ export async function removeGuestContact(session: GuestSession, apiBaseUrl: stri
     method: "DELETE",
   }, session.token);
   return { ...session, guest: result.guest };
+}
+
+export async function saveEncounterPhoto(session: GuestSession, apiBaseUrl: string, profileId: string, photoDataUrl: string): Promise<void> {
+  await guestRequest(apiBaseUrl, `/guests/me/encounters/${encodeURIComponent(profileId)}/photo`, { method: "PUT", body: JSON.stringify({ photoDataUrl }) }, session.token);
+}
+export async function loadEncounterPhoto(session: GuestSession, apiBaseUrl: string, profileId: string): Promise<Blob> {
+  const response = await fetch(`${apiBaseUrl}/guests/me/encounters/${encodeURIComponent(profileId)}/photo`, { headers: { authorization: `Guest ${session.token}` }, cache: "no-store" });
+  if (!response.ok) throw new Error(t("encounterPhoto.loadError"));
+  return response.blob();
+}
+export async function prepareEncounterPhoto(source: string): Promise<string> {
+  const img = new Image();
+  img.src = source;
+  await img.decode();
+  const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error(t("encounterPhoto.saveError"));
+  context.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", .8);
 }

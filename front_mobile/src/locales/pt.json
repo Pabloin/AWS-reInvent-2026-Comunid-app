@@ -1,4 +1,10 @@
 {
+  "encounterPhoto.private": "A foto será salva de forma privada no seu passaporte.",
+  "encounterPhoto.view": "Ver selfie",
+  "encounterPhoto.with": "Seu encontro com {name}",
+  "encounterPhoto.loading": "Carregando foto…",
+  "encounterPhoto.loadError": "Não foi possível carregar a foto. Tente novamente.",
+  "encounterPhoto.saveError": "O encontro foi salvo, mas a foto não. Tente salvá-la novamente.",
   "reward.title": "Sua próxima insígnia",
   "reward.complete": "Passaporte completo!",
   "reward.earned": "Você desbloqueou sua insígnia. Continue fazendo conexões.",
