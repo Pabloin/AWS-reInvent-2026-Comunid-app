@@ -973,7 +973,7 @@ function App() {
           <p className="page-subtitle">
             {countriesMode ? t("Conocé personas de todo el mundo. Cada encuentro suma un país a tu pasaporte.") : t("Conocé a los Heroes de la comunidad y mirá quiénes comparten su ubicación en vivo.")}
           </p>
-          {countriesMode ? <section className="country-discover"><h2>{t("Personas de la comunidad")}</h2><p className="page-subtitle">{t("Conocé a quienes participan del evento.")}</p><div className="featured-hero-list">{participantRows.filter(profile=>profile.countryCode).map(profile=>{const own=profile.id===guest?.guest.profileId;const Row=own?"div":"button";return <Row className="featured-hero-card" key={profile.id} type={own?undefined:"button"} onClick={own?undefined:()=>setMessageContact(profile)}><Avatar profile={profile} /><span><strong>{profile.name}</strong><small className="participant-role"><CommunityRoleIcon role={profile.communityRole}/>{communityRoleLabel(profile.communityRole)}</small><small>{countryName(profile.countryCode)}</small>{onlineProfiles.includes(profile.id) && <small className="participant-online">● {t("En línea")}</small>}</span>{!own && <b>{t("messages.send")} <ChevronRight size={16} /></b>}</Row>;})}</div>{!participantRows.some(profile=>profile.countryCode)&&<p className="country-empty">{t("Todavía no hay otras personas publicadas. Compartí el enlace de re:Invent para invitar a tu próximo encuentro.")}</p>}<section className="participant-presence"><div>{guest ? <ProfilePhoto compact guest={guest} apiBaseUrl={apiBaseUrl} onSave={updated=>{saveGuestSession(updated);setGuest(updated);}}/> : <Users size={20} />}<strong>{t("Comunidad en línea")}</strong><span>{onlineProfiles.length}</span></div><p>{t("Mostrá que estás disponible para conectar. No compartimos tu ubicación.")}</p><button type="button" className="presence-button" onClick={()=>void toggleOnline()} disabled={!guest || onlineBusy} aria-pressed={online}>{online ? t("Salir de línea") : t("Ponerme en línea")}</button>{onlineError && <p role="alert">{onlineError}</p>}</section></section> : <><section className="featured-heroes" aria-label={t("Heroes destacados")}>
+          {countriesMode ? <section className="country-discover"><h2>{t("Personas de la comunidad")}</h2><p className="page-subtitle">{t("Conocé a quienes participan del evento.")}</p><section className="participant-presence"><div>{guest ? <ProfilePhoto compact guest={guest} apiBaseUrl={apiBaseUrl} onSave={updated=>{saveGuestSession(updated);setGuest(updated);}}/> : <Users size={20} />}<div className="presence-identity"><strong>{guest?.guest.name || session?.name || t("Mi perfil")}</strong><small>{guest?.guest.countryCode ? countryName(guest.guest.countryCode) : t("País sin indicar")} · {communityRoleLabel(guest?.guest.communityRole)}</small></div><span className={online ? "presence-status online" : "presence-status"} aria-hidden="true" /><button type="button" className="presence-button" onClick={()=>void toggleOnline()} disabled={!guest || onlineBusy} aria-pressed={online}>{online ? t("Salir de línea") : t("Ponerme en línea")}</button></div>{onlineError && <p role="alert">{onlineError}</p>}</section><div className="featured-hero-list">{participantRows.filter(profile=>profile.countryCode).map(profile=>{const own=profile.id===guest?.guest.profileId;const Row=own?"div":"button";return <Row className="featured-hero-card" key={profile.id} type={own?undefined:"button"} onClick={own?undefined:()=>setMessageContact(profile)}><Avatar profile={profile} /><span><strong>{profile.name}</strong><small className="participant-role"><CommunityRoleIcon role={profile.communityRole}/>{communityRoleLabel(profile.communityRole)}</small><small>{countryName(profile.countryCode)}</small>{onlineProfiles.includes(profile.id) && <small className="participant-online">● {t("En línea")}</small>}</span>{!own && <b>{t("messages.send")} <ChevronRight size={16} /></b>}</Row>;})}</div>{!participantRows.some(profile=>profile.countryCode)&&<p className="country-empty">{t("Todavía no hay otras personas publicadas. Compartí el enlace de re:Invent para invitar a tu próximo encuentro.")}</p>}</section> : <><section className="featured-heroes" aria-label={t("Heroes destacados")}>
             <h2>{t("Conocé a los Heroes")}</h2>
             <p>{tenantId && !profiles.some((profile) => profile.role === "hero") ? t("Todavía no hay Heroes publicados en esta comunidad.") : t("Elegí a uno para ver su perfil.")}</p>
             <div className="featured-hero-list">
@@ -1205,12 +1205,12 @@ function App() {
                 <span>{t("El encuentro empieza con un hola")}</span>
               </div>
             )}
-            <div className="scan-frame">
+            <button className="scan-frame" type="button" onClick={() => (cameraOpen ? stopCamera() : openCamera("scan"))} aria-label={cameraOpen ? t("Cerrar cámara") : t("Abrir cámara")}>
               <i />
               <i />
               <i />
               <i />
-            </div>
+            </button>
             <canvas ref={canvasRef} hidden />
           </div>
           <p className="camera-hint">
@@ -1250,7 +1250,7 @@ function App() {
                 <span>{t("Una foto para recordar este encuentro")}</span>
               </div>
             )}
-            <div className="selfie-frame" />
+            <button className="selfie-frame" type="button" onClick={() => selfie ? setSelfie(null) : cameraOpen ? captureSelfie() : openCamera("selfie")} aria-label={selfie ? t("Repetir selfie") : cameraOpen ? t("Sacar selfie") : t("Abrir cámara")} />
             <canvas ref={canvasRef} hidden />
           </div>
           <div className="selfie-with">
