@@ -28,6 +28,7 @@ test("reInvent country passport is consented, private, immutable and tenant-scop
     assert.equal((await handler(req("GET","/t/argentina/guests/me",alice.token))).statusCode,401);
     assert.equal((await call("POST","/guests/me/encounters",alice.token,{profileId:alice.guest.profileId})).statusCode,422);
     const first=data(await call("POST","/guests/me/encounters",alice.token,{profileId:bob.guest.profileId,countryCode:"US"}));assert.equal(first.countryCode,"PY");assert.equal(first.profileName,"Bob");
+    const bobPassport=data(await call("GET","/guests/me/encounters",bob.token)).encounters;assert.equal(bobPassport.length,1);assert.equal(bobPassport[0].profileId,alice.guest.profileId);assert.equal(bobPassport[0].profileName,"Alice");assert.equal(bobPassport[0].countryCode,"AR");
     const edit=await call("PUT","/guests/me/profile",bob.token,{name:"Bob Updated",email:"",countryCode:"US",profileConsent:true});assert.equal(edit.statusCode,200);assert.equal(data(edit).guest.countryCode,"US");
     const duplicate=data(await call("POST","/guests/me/encounters",alice.token,{profileId:bob.guest.profileId}));assert.equal(duplicate.countryCode,"PY");assert.equal(duplicate.collectedAt,first.collectedAt);
     const second=data(await call("POST","/guests/me/encounters",alice.token,{profileId:carol.guest.profileId}));assert.equal(second.countryCode,"PY");

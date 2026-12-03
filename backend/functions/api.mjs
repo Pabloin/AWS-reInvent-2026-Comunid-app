@@ -354,6 +354,25 @@ async function guestEncounters(guestId) {
   });
 }
 
+// A meeting is mutual: when a guest scans another guest's published profile,
+// the scanned guest also gets an encounter with the scanner (if scanner is published).
+async function recordReciprocalEncounter(scanner, scannedProfileId, timestamp) {
+  const prefix = "member-";
+  if (!collectsCountries() || !scanner.profileId || !scannedProfileId.startsWith(prefix)) return;
+  const otherGuestId = scannedProfileId.slice(prefix.length);
+  if (!otherGuestId || otherGuestId === scanner.guestId) return;
+  const scannerProfile = await persistedProfile(scanner.profileId);
+  if (!scannerProfile || !countryCode(scannerProfile.countryCode)) return;
+  const keys = encounterKeys({ eventId: currentEventId(), playerId: guestPlayerId(otherGuestId), profileId: scanner.profileId });
+  await database.send(new PutCommand({
+    TableName: tableName,
+    Item: { ...keys, entityType: "ENCOUNTER", collectedAt: timestamp, countryCode: countryCode(scannerProfile.countryCode), profileName: scannerProfile.name },
+    ConditionExpression: "attribute_not_exists(pk) AND attribute_not_exists(sk)"
+  })).catch((error) => {
+    if (error.name !== "ConditionalCheckFailedException") throw error;
+  });
+}
+
 async function guestRoute(event, method, parts) {
   if (method === "POST" && parts.length === 1) return createGuest(event);
   const guest = await guestFromRequest(event);
@@ -409,6 +428,7 @@ async function guestRoute(event, method, parts) {
           recorded = existing.Item || recorded;
         }
       });
+      await recordReciprocalEncounter(guest, keys.profileId, timestamp);
       return json(event, 201, recorded);
     }
   }
